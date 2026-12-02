@@ -60,7 +60,7 @@ jobs:
           VITE_BASE: /reserve-flow/app/
           VITE_API_URL: https://reserve-flow.onrender.com
         run: |
-          npm ci
+          npm ci --ignore-scripts
           npm run build
 
       # Swagger UI публікується за адресою /reserve-flow/api/ (посилання в README),

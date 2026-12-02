@@ -41,7 +41,7 @@ export default function BookingList({ session }) {
   );
 
   useEffect(() => {
-    load(0);
+    void load(0);
   }, [load]);
 
   async function changeStatus(booking, newStatus, reason) {
@@ -74,7 +74,7 @@ export default function BookingList({ session }) {
             ))}
           </select>
         </label>
-        <button className="secondary" onClick={() => load(0)} disabled={loading}>
+        <button className="secondary" onClick={() => void load(0)} disabled={loading}>
           Оновити
         </button>
       </div>
@@ -107,7 +107,7 @@ export default function BookingList({ session }) {
                     className="inline"
                     onSubmit={(e) => {
                       e.preventDefault();
-                      changeStatus(booking, "Rejected", rejecting.reason);
+                      void changeStatus(booking, "Rejected", rejecting.reason);
                     }}
                   >
                     <input
@@ -117,7 +117,6 @@ export default function BookingList({ session }) {
                       onChange={(e) => setRejecting({ id: booking.id, reason: e.target.value })}
                       required
                       maxLength={500}
-                      autoFocus
                     />
                     <button type="submit">OK</button>
                     <button type="button" className="secondary" onClick={() => setRejecting(null)}>
@@ -132,7 +131,7 @@ export default function BookingList({ session }) {
                       onClick={() =>
                         action === "Rejected"
                           ? setRejecting({ id: booking.id, reason: "" })
-                          : changeStatus(booking, action)
+                          : void changeStatus(booking, action)
                       }
                     >
                       {ACTION_LABELS[action]}
@@ -145,7 +144,7 @@ export default function BookingList({ session }) {
         </ul>
       )}
       {page?.pagination.has_more && (
-        <button className="secondary" onClick={() => load(page.items.length)} disabled={loading}>
+        <button className="secondary" onClick={() => void load(page.items.length)} disabled={loading}>
           Показати ще
         </button>
       )}

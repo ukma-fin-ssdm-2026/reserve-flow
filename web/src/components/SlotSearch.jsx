@@ -125,7 +125,7 @@ export default function SlotSearch({ session }) {
         className="card filters"
         onSubmit={(e) => {
           e.preventDefault();
-          search(0);
+          void search(0);
         }}
       >
         <label>
@@ -215,7 +215,7 @@ export default function SlotSearch({ session }) {
                           className="inline"
                           onSubmit={(e) => {
                             e.preventDefault();
-                            confirmAction(slot);
+                            void confirmAction(slot);
                           }}
                         >
                           <input
@@ -226,7 +226,6 @@ export default function SlotSearch({ session }) {
                             required
                             minLength={user.role === "Client" ? 3 : 1}
                             maxLength={200}
-                            autoFocus
                           />
                           <button type="submit">OK</button>
                           <button type="button" className="secondary" onClick={() => setActive(null)}>
@@ -244,7 +243,7 @@ export default function SlotSearch({ session }) {
             </ul>
           )}
           {page.pagination.has_more && (
-            <button className="secondary" onClick={() => search(page.items.length)} disabled={loading}>
+            <button className="secondary" onClick={() => void search(page.items.length)} disabled={loading}>
               Показати ще
             </button>
           )}
