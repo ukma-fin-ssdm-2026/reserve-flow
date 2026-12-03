@@ -44,3 +44,36 @@ export function allowedActions(role, status) {
   if (role === "Provider" && status === "Pending") return ["Confirmed", "Rejected"];
   return [];
 }
+
+/** Ключ дня (YYYY-MM-DD) за Києвом — для групування слотів по днях. */
+export function kyivDayKey(iso) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: KYIV }).format(new Date(iso));
+}
+
+export function formatDayHeading(iso) {
+  const text = new Intl.DateTimeFormat("uk-UA", {
+    timeZone: KYIV,
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  }).format(new Date(iso));
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/**
+ * Готує слоти до показу: прибирає ті, що вже почались (бронювати їх не можна — 409),
+ * сортує за часом початку і групує по днях за Києвом.
+ */
+export function groupSlotsByDay(slots, now = new Date()) {
+  const upcoming = slots
+    .filter((slot) => new Date(slot.start_time) > now)
+    .sort((a, b) => new Date(a.start_time) - new Date(b.start_time));
+  const groups = [];
+  for (const slot of upcoming) {
+    const key = kyivDayKey(slot.start_time);
+    const last = groups[groups.length - 1];
+    if (last && last.key === key) last.slots.push(slot);
+    else groups.push({ key, heading: formatDayHeading(slot.start_time), slots: [slot] });
+  }
+  return { groups, hiddenPast: slots.length - upcoming.length };
+}

@@ -69,7 +69,10 @@ export default function App() {
   return (
     <>
       <header className="topbar">
-        <strong>Reserve Flow</strong>
+        <span className="brand">
+          <span className="logo" aria-hidden="true">RF</span>
+          <strong>Reserve Flow</strong>
+        </span>
         <nav>
           {tabs.map(([key, label]) => (
             <button

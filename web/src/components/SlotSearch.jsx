@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { api } from "../api.js";
-import { formatSlot } from "../format.js";
+import { formatTime, groupSlotsByDay } from "../format.js";
 
 const BUILDINGS = [
   "Корпус 1",
@@ -17,6 +17,11 @@ const BUILDINGS = [
   "Наукова бібліотека",
   "Історико-музейний комплекс НаУКМА",
 ];
+
+// Максимум API — 100 на сторінку. API повертає і слоти, що вже почались (бронювати їх не можна),
+// тож якщо на сторінці лише такі, довантажуємо наступну (не більше MAX_EXTRA_PAGES разів).
+const PAGE_SIZE = 100;
+const MAX_EXTRA_PAGES = 5;
 
 const EMPTY_FILTERS = {
   date: "",
@@ -37,7 +42,7 @@ function toQuery(filters, offset) {
     building: filters.building,
     has_projector: filters.has_projector ? "true" : "",
     is_shelter: filters.is_shelter ? "true" : "",
-    limit: 20,
+    limit: PAGE_SIZE,
     offset,
   };
 }
@@ -82,11 +87,19 @@ export default function SlotSearch({ session }) {
     setNotice("");
     setLoading(true);
     try {
-      const result = await api.searchSlots(token, toQuery(filters, offset));
+      let result = await api.searchSlots(token, toQuery(filters, offset));
+      let items = result.items;
+      for (let extra = 0; extra < MAX_EXTRA_PAGES; extra += 1) {
+        const hasUpcoming = items.some((slot) => new Date(slot.start_time) > new Date());
+        if (hasUpcoming || !result.pagination.has_more) break;
+        result = await api.searchSlots(token, toQuery(filters, offset + items.length));
+        items = [...items, ...result.items];
+      }
+      const loaded = { ...result, items };
       setPage((previous) =>
-        offset === 0 ? result : { ...result, items: [...previous.items, ...result.items] }
+        offset === 0 ? loaded : { ...loaded, items: [...previous.items, ...loaded.items] }
       );
-      await loadRooms(result.items);
+      await loadRooms(items);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -115,6 +128,7 @@ export default function SlotSearch({ session }) {
     }
   }
 
+  const view = page ? groupSlotsByDay(page.items) : { groups: [], hiddenPast: 0 };
   const canAct = user.role === "Client" || user.role === "Provider";
   const actionLabel = user.role === "Client" ? "Забронювати" : "Закрити слот";
   const inputLabel = user.role === "Client" ? "Мета бронювання" : "Причина закриття";
@@ -191,17 +205,25 @@ export default function SlotSearch({ session }) {
 
       {page && (
         <div className="card">
-          <p className="muted">Знайдено вільних слотів: {page.pagination.total}</p>
-          {page.items.length === 0 ? (
+          <p className="muted">
+            Знайдено вільних слотів: {page.pagination.total}
+            {view.hiddenPast > 0 && ` · приховано тих, що вже почались: ${view.hiddenPast}`}
+          </p>
+          {view.groups.length === 0 ? (
             <p>Немає вільних слотів за цими фільтрами.</p>
           ) : (
-            <ul className="list">
-              {page.items.map((slot) => {
+            view.groups.map((group) => (
+              <div key={group.key} className="day">
+                <h3 className="day-heading">{group.heading}</h3>
+                <ul className="list">
+                  {group.slots.map((slot) => {
                 const room = rooms[slot.room_id];
                 return (
                   <li key={slot.id}>
                     <div>
-                      <strong>{formatSlot(slot)}</strong>
+                      <strong className="time">
+                        {formatTime(slot.start_time)}–{formatTime(slot.end_time)}
+                      </strong>
                       <div className="muted">
                         {room
                           ? `${room.name_ua} · ${room.building_ua}, ауд. ${room.room_number} · ${room.capacity} місць` +
@@ -239,8 +261,10 @@ export default function SlotSearch({ session }) {
                       ))}
                   </li>
                 );
-              })}
-            </ul>
+                  })}
+                </ul>
+              </div>
+            ))
           )}
           {page.pagination.has_more && (
             <button className="secondary" onClick={() => void search(page.items.length)} disabled={loading}>

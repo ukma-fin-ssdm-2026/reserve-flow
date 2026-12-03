@@ -8,6 +8,8 @@
   --border: #d9dde5;
   --error: #b42318;
   --ok: #067647;
+  --warn: #b54708;
+  --accent-soft: #e8f0fc;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color: var(--text);
   background: var(--bg);
@@ -24,6 +26,8 @@
     --border: #2c3240;
     --error: #ff7b72;
     --ok: #4ade80;
+    --warn: #fbbf24;
+    --accent-soft: #1c2a44;
   }
 }
 
@@ -207,4 +211,74 @@ button:disabled {
 .badge-cancelled {
   color: var(--error);
   border-color: var(--error);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.logo {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.login .logo {
+  width: 44px;
+  height: 44px;
+  font-size: 18px;
+}
+
+.login .brand p {
+  margin: 2px 0 0;
+}
+
+.hint {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 0;
+  line-height: 1.6;
+}
+
+code {
+  font-size: 12px;
+  background: var(--accent-soft);
+  border-radius: 4px;
+  padding: 1px 4px;
+}
+
+.day + .day {
+  margin-top: 8px;
+}
+
+.day-heading {
+  margin: 12px 0 0;
+  padding: 6px 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 6px;
+}
+
+.time {
+  font-variant-numeric: tabular-nums;
+  font-size: 17px;
+}
+
+.list li:hover {
+  background: color-mix(in srgb, var(--accent-soft) 40%, transparent);
+}
+
+.badge-pending {
+  color: var(--warn);
+  border-color: var(--warn);
 }

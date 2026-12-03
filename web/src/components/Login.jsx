@@ -24,8 +24,13 @@ export default function Login({ onLogin }) {
 
   return (
     <form className="card login" onSubmit={handleSubmit}>
-      <h1>Reserve Flow</h1>
-      <p className="muted">Бронювання приміщень НаУКМА</p>
+      <div className="brand">
+        <span className="logo" aria-hidden="true">RF</span>
+        <div>
+          <h1>Reserve Flow</h1>
+          <p className="muted">Бронювання приміщень НаУКМА</p>
+        </div>
+      </div>
       <label>
         Email
         <input
@@ -54,6 +59,10 @@ export default function Login({ onLogin }) {
       <button type="submit" disabled={loading}>
         {loading ? "Вхід… (сервер може прокидатися до хвилини)" : "Увійти"}
       </button>
+      <p className="hint">
+        Тестові акаунти: <code>client@ukma.edu.ua</code>, <code>provider@ukma.edu.ua</code>,{" "}
+        <code>admin@ukma.edu.ua</code>
+      </p>
     </form>
   );
 }
