@@ -1,4 +1,4 @@
-# Публікація документації API на GitHub Pages (L4-11, #144).
+# Публікація документації API і веб-інтерфейсу на GitHub Pages (L4-11, #144).
 # Swagger UI (docs/api/index.html) + специфікація, згенерована з коду (D-07) + приклади mocks/.
 # Налаштування репо: Settings → Pages → Source: GitHub Actions.
 # Сайт Pages публічний навіть для приватного репо: у docs/api не має бути секретів.
@@ -12,6 +12,7 @@ on:
       - "docs/api/**"
       - "requirements.txt"
       - ".github/workflows/deploy-api-docs.yml"
+      - "web/**"
   workflow_dispatch:
 
 permissions:
@@ -44,6 +45,24 @@ jobs:
       - name: Generate OpenAPI from code
         run: python src/api/export_openapi.py
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      # Веб-інтерфейс публікується за адресою /reserve-flow/app/ і звертається до API на Render
+      # (CORS для https://ukma-fin-ssdm-2026.github.io дозволено в render.yaml).
+      - name: Build web UI
+        working-directory: web
+        env:
+          VITE_BASE: /reserve-flow/app/
+          VITE_API_URL: https://reserve-flow.onrender.com
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+
       # Swagger UI публікується за адресою /reserve-flow/api/ (посилання в README),
       # а корінь сайту перенаправляє туди.
       - name: Assemble site
@@ -53,6 +72,7 @@ jobs:
           cp docs/api/openapi-generated.yaml _site/api/
           if [ -f docs/api/openapi-generated.json ]; then cp docs/api/openapi-generated.json _site/api/; fi
           if [ -d docs/api/mocks ]; then cp -r docs/api/mocks _site/api/; fi
+          cp -r web/dist _site/app
           cat > _site/index.html <<'HTML'
           <!DOCTYPE html>
           <html lang="uk">
