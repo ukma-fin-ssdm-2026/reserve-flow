@@ -721,6 +721,12 @@ components:
           description: Час створення запису
           examples:
           - '2025-10-24T14:30:00Z'
+        slot:
+          anyOf:
+          - $ref: '#/components/schemas/BookingSlotInfo'
+          - type: 'null'
+          description: Час слота і приміщення (для показу в інтерфейсі); `null`, якщо
+            слот видалено
       type: object
       required:
       - slot_id
@@ -729,6 +735,52 @@ components:
       - purpose
       title: BookingOut
       description: Модель віддачі даних про бронювання.
+    BookingSlotInfo:
+      properties:
+        start_time:
+          type: string
+          format: date-time
+          title: Start Time
+          description: Початок слота (ISO 8601 з часовою зоною)
+        end_time:
+          type: string
+          format: date-time
+          title: End Time
+          description: Кінець слота (ISO 8601 з часовою зоною)
+        room_id:
+          type: string
+          format: uuid
+          title: Room Id
+          description: Ідентифікатор приміщення
+        room_name:
+          type: string
+          title: Room Name
+          description: Назва приміщення
+          examples:
+          - Аудиторія 1-225
+        building:
+          type: string
+          title: Building
+          description: Корпус
+          examples:
+          - Корпус 1
+        room_number:
+          type: string
+          title: Room Number
+          description: Номер аудиторії
+          examples:
+          - '225'
+      type: object
+      required:
+      - start_time
+      - end_time
+      - room_id
+      - room_name
+      - building
+      - room_number
+      title: BookingSlotInfo
+      description: Коротко про заброньований слот і приміщення — щоб клієнт не робив
+        окремих запитів.
     BookingStatus:
       type: string
       enum:

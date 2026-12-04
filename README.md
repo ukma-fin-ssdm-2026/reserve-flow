@@ -22,7 +22,8 @@
   * `docs/refactoring/` — звіт SonarQube Cloud (Лаб 8)
 * `scripts/` — службові скрипти (перевірка простежуваності «вимога ↔ тест» у CI)
 * HTML-звіт покриття (`htmlcov/`) у git не зберігається: його створює CI (артефакт `htmlcov`) або локально `pytest --cov --cov-report=html`
-* `src/` — вихідний код проєкту
+* `src/` — вихідний код проєкту (API на FastAPI)
+* `web/` — веб-інтерфейс (React + Vite)
 * `tests/` — модульні та інтеграційні тести
 * `Labs/` — посилання на Loom-відео до лабораторних і проміжної презентації у txt-файлах
 
@@ -32,6 +33,7 @@
 
 * **Публічна адреса Swagger UI (Render):** [https://reserve-flow.onrender.com/api-docs](https://reserve-flow.onrender.com/api-docs)
 * **Перевірка стану (Healthcheck):** [https://reserve-flow.onrender.com/api/v1/health](https://reserve-flow.onrender.com/api/v1/health)
+* **Веб-інтерфейс (GitHub Pages → API на Render):** [https://ukma-fin-ssdm-2026.github.io/reserve-flow/app/](https://ukma-fin-ssdm-2026.github.io/reserve-flow/app/) — вхід, пошук і бронювання слотів, заявки постачальника; локальний запуск — [`web/README.md`](web/README.md)
 * **Статична документація OpenAPI (GitHub Pages):** [https://ukma-fin-ssdm-2026.github.io/reserve-flow/](https://ukma-fin-ssdm-2026.github.io/reserve-flow/)
 
 ## Запуск API (Локальна розробка)
