@@ -7,7 +7,7 @@ cd src/api && python seed.py --reset    # спочатку drop_all
 import argparse
 import os
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from functools import lru_cache
 
 from sqlmodel import Session, SQLModel
@@ -107,6 +107,60 @@ def build_objects() -> list[SQLModel]:
     return objs
 
 
+# Демо-слоти для живої демонстрації (Render, фінальний захист): слоти в mocks.py мають фіксовані
+# дати й з часом опиняються в минулому, тож бронювати було б нічого. Тут — пари НаУКМА в будні
+# на DEMO_DAYS днів уперед від поточної дати в обох приміщеннях. ID детерміновані (uuid5 від
+# приміщення і часу), тож повторний seed на кожному старті сервера не створює дублікатів.
+DEMO_DAYS = 14
+DEMO_PAIRS = [
+    (time(8, 30), time(9, 50)),
+    (time(10, 0), time(11, 20)),
+    (time(11, 40), time(13, 0)),
+    (time(13, 30), time(14, 50)),
+    (time(15, 0), time(16, 20)),
+]
+_DEMO_NAMESPACE = uuid.UUID("d3000000-0000-4000-8000-000000000000")
+
+
+def build_demo_slots(now: datetime, days: int = DEMO_DAYS) -> list[TimeSlot]:
+    """Майбутні слоти в будні на `days` днів від `now` (час за Києвом) для обох приміщень."""
+    today: date = now.astimezone(mocks.KYIV).date()
+    slots: list[TimeSlot] = []
+    for offset in range(days):
+        day = today + timedelta(days=offset)
+        if day.weekday() >= 5:  # субота, неділя
+            continue
+        for room_id in (mocks.ROOM_1_ID, mocks.ROOM_2_ID):
+            for start, end in DEMO_PAIRS:
+                start_at = datetime.combine(day, start, tzinfo=mocks.KYIV)
+                if start_at <= now:
+                    continue
+                slots.append(
+                    TimeSlot(
+                        id=uuid.uuid5(_DEMO_NAMESPACE, f"{room_id}/{start_at.isoformat()}"),
+                        room_id=uuid.UUID(room_id),
+                        start_time=start_at.astimezone(timezone.utc),
+                        end_time=datetime.combine(day, end, tzinfo=mocks.KYIV).astimezone(
+                            timezone.utc
+                        ),
+                        is_available=True,
+                        closure_reason=None,
+                    )
+                )
+    return slots
+
+
+def seed_demo_slots(session: Session, now: datetime) -> int:
+    """Додає демо-слоти, яких ще немає. Наявні (зокрема заброньовані чи закриті) не змінює."""
+    added = 0
+    for slot in build_demo_slots(now):
+        if session.get(TimeSlot, slot.id) is None:
+            session.add(slot)
+            added += 1
+    session.commit()
+    return added
+
+
 def seed(session: Session) -> None:
     for obj in build_objects():  # порядок = порядок залежностей FK
         session.merge(obj)
@@ -139,6 +193,7 @@ if __name__ == "__main__":
             )
         )
         session.commit()
-    print("Seed виконано.")
+        added = seed_demo_slots(session, datetime.now(timezone.utc))
+    print(f"Seed виконано. Нових демо-слотів: {added}.")
     if not os.getenv("SEED_USER_PASSWORD"):
         print("УВАГА: SEED_USER_PASSWORD не задано — тестові користувачі не зможуть увійти.")
