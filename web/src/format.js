@@ -1,0 +1,79 @@
+// Форматування дат і статусів для інтерфейсу. Час показуємо за Києвом, як і в API.
+
+const KYIV = "Europe/Kyiv";
+
+export function formatDateTime(iso) {
+  return new Intl.DateTimeFormat("uk-UA", {
+    timeZone: KYIV,
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(iso));
+}
+
+export function formatTime(iso) {
+  return new Intl.DateTimeFormat("uk-UA", {
+    timeZone: KYIV,
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(iso));
+}
+
+export function formatSlot(slot) {
+  return `${formatDateTime(slot.start_time)}–${formatTime(slot.end_time)}`;
+}
+
+export const STATUS_LABELS = {
+  Pending: "Очікує підтвердження",
+  Confirmed: "Підтверджено",
+  Rejected: "Відхилено",
+  Cancelled: "Скасовано",
+};
+
+export const ROLE_LABELS = {
+  Client: "Клієнт",
+  Provider: "Постачальник",
+  Admin: "Адміністратор",
+};
+
+/** Які дії доступні ролі для бронювання з таким статусом (правила D-03 з API). */
+export function allowedActions(role, status) {
+  if (role === "Client" && (status === "Pending" || status === "Confirmed")) return ["Cancelled"];
+  if (role === "Provider" && status === "Pending") return ["Confirmed", "Rejected"];
+  return [];
+}
+
+/** Ключ дня (YYYY-MM-DD) за Києвом — для групування слотів по днях. */
+export function kyivDayKey(iso) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: KYIV }).format(new Date(iso));
+}
+
+export function formatDayHeading(iso) {
+  const text = new Intl.DateTimeFormat("uk-UA", {
+    timeZone: KYIV,
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  }).format(new Date(iso));
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/**
+ * Готує слоти до показу: прибирає ті, що вже почались (бронювати їх не можна — 409),
+ * сортує за часом початку і групує по днях за Києвом.
+ */
+export function groupSlotsByDay(slots, now = new Date()) {
+  const upcoming = slots
+    .filter((slot) => new Date(slot.start_time) > now)
+    .sort((a, b) => new Date(a.start_time) - new Date(b.start_time));
+  const groups = [];
+  for (const slot of upcoming) {
+    const key = kyivDayKey(slot.start_time);
+    const last = groups[groups.length - 1];
+    if (last && last.key === key) last.slots.push(slot);
+    else groups.push({ key, heading: formatDayHeading(slot.start_time), slots: [slot] });
+  }
+  return { groups, hiddenPast: slots.length - upcoming.length };
+}

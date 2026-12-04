@@ -112,6 +112,33 @@ jobs:
           path: htmlcov/
           retention-days: 14
 
+  # Веб-інтерфейс (React + Vite, web/): модульні тести і збирання
+  web:
+    runs-on: [self-hosted, linux]
+    defaults:
+      run:
+        working-directory: web
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Unit tests (Vitest)
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
   # Перевірка синтаксису та рендер UML-діаграм (задача #90 / L3-17)
   uml:
     runs-on: [self-hosted, linux]
