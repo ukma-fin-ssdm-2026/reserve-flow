@@ -84,6 +84,17 @@ class BookingUpdate(BaseModel):
         return self
 
 
+class BookingSlotInfo(BaseModel):
+    """Коротко про заброньований слот і приміщення — щоб клієнт не робив окремих запитів."""
+
+    start_time: datetime = Field(..., description="Початок слота (ISO 8601 з часовою зоною)")
+    end_time: datetime = Field(..., description="Кінець слота (ISO 8601 з часовою зоною)")
+    room_id: UUID = Field(..., description="Ідентифікатор приміщення")
+    room_name: str = Field(..., description="Назва приміщення", examples=["Аудиторія 1-225"])
+    building: str = Field(..., description="Корпус", examples=["Корпус 1"])
+    room_number: str = Field(..., description="Номер аудиторії", examples=["225"])
+
+
 class BookingOut(BaseModel):
     """Модель віддачі даних про бронювання."""
 
@@ -121,4 +132,8 @@ class BookingOut(BaseModel):
         default_factory=lambda: datetime.now(timezone.utc),
         description="Час створення запису",
         examples=["2025-10-24T14:30:00Z"],
+    )
+    slot: BookingSlotInfo | None = Field(
+        None,
+        description="Час слота і приміщення (для показу в інтерфейсі); `null`, якщо слот видалено",
     )

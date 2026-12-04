@@ -19,7 +19,13 @@ from errors import AppError, ErrorCode, error_responses
 from models import ActorType, AuditAction, AuditLog, EntityType, Booking, TimeSlot, Room
 from models import BookingStatus as DbBookingStatus
 from schemas.auth import Role, UserOut
-from schemas.bookings import BookingCreate, BookingOut, BookingStatus, BookingUpdate
+from schemas.bookings import (
+    BookingCreate,
+    BookingOut,
+    BookingSlotInfo,
+    BookingStatus,
+    BookingUpdate,
+)
 from schemas.common import Page, PaginationParams, page_of, pagination_params
 from services import bookings as booking_engine
 from services.cancellation import can_cancel
@@ -39,7 +45,41 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def _to_out(booking: Booking) -> BookingOut:
+def _slot_info(slot: TimeSlot | None, room: Room | None) -> BookingSlotInfo | None:
+    if slot is None or room is None:
+        return None
+    return BookingSlotInfo(
+        start_time=_as_utc(slot.start_time),
+        end_time=_as_utc(slot.end_time),
+        room_id=room.id,
+        room_name=room.name_ua,
+        building=room.building_ua.value,
+        room_number=room.room_number,
+    )
+
+
+def _as_utc(value: datetime) -> datetime:
+    # SQLite повертає naive-час; у БД він зберігається в UTC
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
+
+
+def _load_slot_info(session: Session, bookings: list[Booking]) -> dict[UUID, BookingSlotInfo]:
+    """Слоти й приміщення для сторінки бронювань — два запити `IN (...)` замість N+1."""
+    slot_ids = {b.slot_id for b in bookings}
+    if not slot_ids:
+        return {}
+    slots = session.exec(select(TimeSlot).where(TimeSlot.id.in_(slot_ids))).all()
+    room_ids = {s.room_id for s in slots}
+    rooms = {r.id: r for r in session.exec(select(Room).where(Room.id.in_(room_ids))).all()}
+    info = {}
+    for slot in slots:
+        slot_info = _slot_info(slot, rooms.get(slot.room_id))
+        if slot_info is not None:
+            info[slot.id] = slot_info
+    return info
+
+
+def _to_out(booking: Booking, slot_info: BookingSlotInfo | None = None) -> BookingOut:
     return BookingOut(
         id=booking.id,
         slot_id=booking.slot_id,
@@ -48,6 +88,7 @@ def _to_out(booking: Booking) -> BookingOut:
         purpose=booking.purpose,
         reason=booking.rejection_reason,
         created_at=booking.created_at,
+        slot=slot_info,
     )
 
 
@@ -129,7 +170,7 @@ def create_booking(
         ) from None
 
     response.headers["Location"] = f"{API_PREFIX}/bookings/{booking.id}"
-    return _to_out(booking)
+    return _to_out(booking, _load_slot_info(session, [booking]).get(booking.slot_id))
 
 
 @router.get(
@@ -161,7 +202,8 @@ def get_bookings(
     rows = session.exec(
         stmt.order_by(Booking.created_at, Booking.id).offset(params.offset).limit(params.limit)
     ).all()
-    return page_of([_to_out(b) for b in rows], params, total)
+    info = _load_slot_info(session, rows)
+    return page_of([_to_out(b, info.get(b.slot_id)) for b in rows], params, total)
 
 
 @router.get(
@@ -181,7 +223,7 @@ def get_booking(
         raise AppError(
             status.HTTP_403_FORBIDDEN, ErrorCode.FORBIDDEN, "Немає доступу до цього бронювання"
         )
-    return _to_out(booking)
+    return _to_out(booking, _load_slot_info(session, [booking]).get(booking.slot_id))
 
 
 # Хто може перевести бронювання в кожен зі статусів і з яких статусів (D-03).
@@ -371,7 +413,7 @@ def update_booking(
     )
 
     session.refresh(booking)
-    return _to_out(booking)
+    return _to_out(booking, _load_slot_info(session, [booking]).get(booking.slot_id))
 
 
 # Використання ШІ: При написанні коду було використано допомогу ШІ Gemini та Claude.
