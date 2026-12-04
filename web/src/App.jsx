@@ -85,7 +85,9 @@ export default function App() {
           ))}
         </nav>
         <span className="user">
-          {session.user.full_name} · {ROLE_LABELS[session.user.role]}
+          <span className="user-name">
+            {session.user.full_name} · {ROLE_LABELS[session.user.role]}
+          </span>
           <button className="secondary" onClick={handleLogout}>
             Вийти
           </button>

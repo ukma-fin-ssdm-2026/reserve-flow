@@ -196,6 +196,7 @@ button:disabled {
 }
 
 .badge {
+  white-space: nowrap;
   font-size: 12px;
   border-radius: 999px;
   padding: 2px 8px;
@@ -293,4 +294,80 @@ code {
 
 .purpose {
   font-weight: 500;
+}
+
+/* Телефон: компактна шапка, вкладки окремим рядком, дія праворуч від слота */
+@media (max-width: 600px) {
+  .container {
+    padding: 12px;
+  }
+
+  .card {
+    padding: 12px;
+  }
+
+  .topbar {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  .topbar nav {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    flex-wrap: nowrap;
+  }
+
+  .topbar nav .tab {
+    flex: 1;
+    padding: 6px 8px;
+    font-size: 14px;
+  }
+
+  .user-name {
+    display: none;
+  }
+
+  .filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .filters input:not([type="checkbox"]),
+  .filters select {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .filters button[type="submit"] {
+    grid-column: 1 / -1;
+  }
+
+  .list li {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .list li > div:first-child {
+    min-width: 0;
+  }
+
+  .list li button {
+    padding: 6px 10px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+
+  .list li .inline {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .actions {
+    flex-direction: column;
+  }
+
+  .time {
+    font-size: 16px;
+  }
 }
