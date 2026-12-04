@@ -282,3 +282,15 @@ code {
   color: var(--warn);
   border-color: var(--warn);
 }
+
+.when {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+  margin-bottom: 4px;
+}
+
+.purpose {
+  font-weight: 500;
+}

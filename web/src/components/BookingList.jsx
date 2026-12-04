@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
-import { STATUS_LABELS, allowedActions, formatDateTime } from "../format.js";
+import { STATUS_LABELS, allowedActions, formatDateTime, formatSlot } from "../format.js";
 
 const ACTION_LABELS = {
   Cancelled: "Скасувати бронювання",
@@ -92,7 +92,15 @@ export default function BookingList({ session }) {
           {page.items.map((booking) => (
             <li key={booking.id}>
               <div>
-                <strong>{booking.purpose}</strong>{" "}
+                {booking.slot && (
+                  <div className="when">
+                    <strong className="time">{formatSlot(booking.slot)}</strong>
+                    <span className="muted">
+                      {booking.slot.room_name} · {booking.slot.building}, ауд. {booking.slot.room_number}
+                    </span>
+                  </div>
+                )}
+                <span className="purpose">{booking.purpose}</span>{" "}
                 <span className={`badge badge-${booking.status.toLowerCase()}`}>
                   {STATUS_LABELS[booking.status]}
                 </span>
