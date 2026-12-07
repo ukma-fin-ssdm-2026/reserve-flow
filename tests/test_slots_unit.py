@@ -6,7 +6,14 @@ import pytest
 from uuid import UUID, uuid4
 from unittest.mock import MagicMock
 
-from routes.slots import _to_kyiv, _slot_to_out, search_slots
+from sqlalchemy.dialects import postgresql, sqlite
+from routes.slots import (
+    _apply_time_filters,
+    _free_slots_query,
+    _slot_to_out,
+    _to_kyiv,
+    search_slots,
+)
 from services.rooms import lock_slot
 from services.exceptions import SlotNotFound
 from errors import AppError
@@ -103,28 +110,38 @@ def test_search_slots_invalid_time_range_raises_422(start_t, end_t):
 
 
 # --- 5. Фільтри search_slots: Межа сторінки пагінації ---
-def test_search_slots_pagination_bounds():
+def test_search_slots_pagination_bounds(db_engine):
     # Arrange
-    session_mock = MagicMock()
-    # Мокаємо результати з БД: список кімнат порожній
-    session_mock.exec.return_value.all.return_value = []
-
     params = PaginationParams(limit=10, offset=990)  # сторінка далеко за межами даних
 
     # Act
-    result = search_slots(
-        session=session_mock,
-        room_id=None,
-        search_date=None,
-        start=None,
-        end=None,
-        capacity=None,
-        has_projector=None,
-        is_shelter=None,
-        building=None,
-        params=params,
-    )
+    with Session(db_engine) as session:
+        result = search_slots(
+            session=session,
+            room_id=None,
+            search_date=None,
+            start=None,
+            end=None,
+            capacity=None,
+            has_projector=None,
+            is_shelter=None,
+            building=None,
+            params=params,
+        )
 
     # Assert
-    assert result.pagination.total == 0
+    assert result.pagination.total == 3
+    assert result.pagination.has_more is False
     assert result.items == []
+
+
+# --- 6. SQL-компіляція фільтрів часу для PostgreSQL та SQLite ---
+def test_time_filters_compile_for_postgres_and_sqlite():
+    stmt = _apply_time_filters(_free_slots_query(), None, time(10, 0), time(15, 0))
+
+    pg_sql = str(stmt.compile(dialect=postgresql.dialect()))
+    sqlite_sql = str(stmt.compile(dialect=sqlite.dialect()))
+
+    assert "timezone('Europe/Kyiv'" in pg_sql
+    assert "NOT (EXISTS" in pg_sql
+    assert "kyiv_hms(" in sqlite_sql
