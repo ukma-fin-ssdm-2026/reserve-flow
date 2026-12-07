@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Login from "./components/Login.jsx";
 import SlotSearch from "./components/SlotSearch.jsx";
 import BookingList from "./components/BookingList.jsx";
-import { ROLE_LABELS } from "./format.js";
+import LangSwitch from "./components/LangSwitch.jsx";
+import { getMessages, loadLang, saveLang } from "./i18n.js";
 
 const STORAGE_KEY = "reserve-flow-session";
 
@@ -16,24 +17,18 @@ function loadSession() {
   }
 }
 
-const TABS = {
-  Client: [
-    ["slots", "Пошук і бронювання"],
-    ["bookings", "Мої бронювання"],
-  ],
-  Provider: [
-    ["bookings", "Заявки на мої приміщення"],
-    ["slots", "Слоти"],
-  ],
-  Admin: [
-    ["bookings", "Усі бронювання"],
-    ["slots", "Слоти"],
-  ],
-};
-
 export default function App() {
   const [session, setSession] = useState(loadSession);
   const [tab, setTab] = useState(null);
+  const [lang, setLang] = useState(loadLang);
+
+  useEffect(() => {
+    saveLang(lang);
+  }, [lang]);
+
+  function handleLangChange(nextLang) {
+    setLang(saveLang(nextLang));
+  }
 
   function handleLogin(tokenOut) {
     const next = { ...tokenOut, expires_at: Date.now() + tokenOut.expires_in * 1000 };
@@ -58,12 +53,13 @@ export default function App() {
   if (!session) {
     return (
       <main className="container">
-        <Login onLogin={handleLogin} />
+        <Login onLogin={handleLogin} lang={lang} onLangChange={handleLangChange} />
       </main>
     );
   }
 
-  const tabs = TABS[session.user.role];
+  const t = getMessages(lang);
+  const tabs = t.tabs[session.user.role];
   const current = tab || tabs[0][0];
 
   return (
@@ -85,16 +81,21 @@ export default function App() {
           ))}
         </nav>
         <span className="user">
+          <LangSwitch lang={lang} onChange={handleLangChange} />
           <span className="user-name">
-            {session.user.full_name} · {ROLE_LABELS[session.user.role]}
+            {session.user.full_name} · {t.roles[session.user.role]}
           </span>
           <button className="secondary" onClick={handleLogout}>
-            Вийти
+            {t.logout}
           </button>
         </span>
       </header>
       <main className="container">
-        {current === "slots" ? <SlotSearch session={session} /> : <BookingList session={session} />}
+        {current === "slots" ? (
+          <SlotSearch session={session} lang={lang} />
+        ) : (
+          <BookingList session={session} lang={lang} />
+        )}
       </main>
     </>
   );
