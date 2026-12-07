@@ -56,6 +56,7 @@ TOOL_NAMES = {
     # bandit B105 — хибне спрацювання: ключ містить «token», а значення — назва інструмента
     "issue_token_api_v1_auth_token_post": "issue_token",  # nosec B105
     "read_me_api_v1_auth_me_get": "who_am_i",
+    "register_api_v1_auth_register_post": "register_user",
     "search_slots_api_v1_slots_get": "search_slots",
     "patch_slot_api_v1_slots__slot_id__patch": "update_slot_availability",
     "get_room_api_v1_rooms__room_id__get": "get_room",

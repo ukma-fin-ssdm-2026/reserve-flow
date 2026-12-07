@@ -4,12 +4,13 @@
 
 export const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 
-/** Помилка API з кодом і повідомленням з тіла `{ error: { code, message } }`. */
+/** Помилка API з кодом, повідомленням і деталями з тіла `{ error: { code, message, details } }`. */
 export class ApiError extends Error {
-  constructor(status, code, message) {
+  constructor(status, code, message, details = []) {
     super(message);
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -33,7 +34,8 @@ export async function request(path, { token, method = "GET", body, query } = {})
     throw new ApiError(
       response.status,
       error?.code || "HTTP_ERROR",
-      error?.message || `Помилка ${response.status}`
+      error?.message || `Помилка ${response.status}`,
+      Array.isArray(error?.details) ? error.details : []
     );
   }
   return data;
@@ -42,6 +44,11 @@ export async function request(path, { token, method = "GET", body, query } = {})
 export const api = {
   login: (email, password) =>
     request("/auth/token", { method: "POST", body: { email, password } }),
+  register: ({ email, fullName, password, role }) =>
+    request("/auth/register", {
+      method: "POST",
+      body: { email, full_name: fullName, password, role },
+    }),
   searchSlots: (token, filters) => request("/slots", { token, query: filters }),
   getRoom: (token, roomId) => request(`/rooms/${roomId}`, { token }),
   createBooking: (token, slotId, purpose) =>

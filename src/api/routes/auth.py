@@ -1,6 +1,6 @@
-"""Автентифікація: видача JWT за email і паролем (ADR-003, L5-12).
+"""Автентифікація: реєстрація і видача JWT за email і паролем (ADR-003, L5-12, FR-001).
 
-Єдина кінцева точка, доступна без токена (default deny, Лекція 5).
+Єдині кінцеві точки, доступні без токена (default deny, Лекція 5).
 """
 
 from typing import Annotated
@@ -11,19 +11,85 @@ from sqlmodel import Session, func, select
 from config import API_PREFIX
 from db import get_session
 from deps import CurrentUser, to_user_out
-from errors import error_responses
+from errors import AppError, ErrorCode, ErrorDetail, error_responses
+from models import Role as UserRole
 from models import User
-from schemas.auth import TokenOut, TokenRequest, UserOut
+from schemas.auth import RegisterRequest, TokenOut, TokenRequest, UserOut
 from security import (
     access_token_ttl,
     create_access_token,
     verify_dummy_password,
     verify_password,
 )
+from services.exceptions import EmailAlreadyUsed, WeakPassword
+from services.users import register_user
 
 router = APIRouter(prefix=f"{API_PREFIX}/auth", tags=["auth"])
 
 _INVALID_CREDENTIALS = "Невірний email або пароль"
+
+# Пояснення до кодів security.validate_password_strength для details помилки 422
+_PASSWORD_ISSUES = {
+    "too_short": "Пароль має містити щонайменше 8 символів",
+    "no_digit": "Пароль має містити хоча б одну цифру",
+    "no_letter": "Пароль має містити хоча б одну літеру",
+    "too_long": "Пароль задовгий: не більше 72 байтів у UTF-8",
+}
+
+
+def _token_for(user: User) -> TokenOut:
+    return TokenOut(
+        access_token=create_access_token(str(user.id), user.role.value),
+        expires_in=int(access_token_ttl().total_seconds()),
+        user=to_user_out(user),
+    )
+
+
+@router.post(
+    "/register",
+    response_model=TokenOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Зареєструватися",
+    description=(
+        "Створює обліковий запис клієнта (`Client`, за замовчуванням) або постачальника "
+        "(`Provider`) і одразу повертає JWT — окремо входити не потрібно. "
+        "Зареєструватися адміністратором не можна.\n\n"
+        "Пароль: щонайменше 8 символів, хоча б одна літера й одна цифра, "
+        "не більше 72 байтів у UTF-8. Зберігається лише bcrypt-хеш.\n\n"
+        "Email уже зайнятий (без урахування регістру) → `409 EMAIL_ALREADY_USED`; "
+        "слабкий пароль, некоректний email, ім'я чи роль → `422 VALIDATION_ERROR`."
+    ),
+    responses=error_responses(409, 422),
+)
+def register(
+    data: RegisterRequest,
+    session: Annotated[Session, Depends(get_session)],
+) -> TokenOut:
+    try:
+        user = register_user(
+            session,
+            email=data.email,
+            full_name=data.full_name,
+            password=data.password,
+            role=UserRole(data.role.value),
+        )
+    except WeakPassword as exc:
+        raise AppError(
+            422,
+            ErrorCode.VALIDATION_ERROR,
+            "Пароль недостатньо надійний",
+            details=[
+                ErrorDetail(field="password", issue=_PASSWORD_ISSUES.get(code, code))
+                for code in exc.problems
+            ],
+        ) from None
+    except EmailAlreadyUsed:
+        raise AppError(
+            status.HTTP_409_CONFLICT,
+            ErrorCode.EMAIL_ALREADY_USED,
+            "Користувач із таким email уже зареєстрований",
+        ) from None
+    return _token_for(user)
 
 
 @router.post(
@@ -61,11 +127,7 @@ def issue_token(
         # Лише після перевірки пароля: інакше 403 видавав би, що такий email існує.
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Обліковий запис заблоковано")
 
-    return TokenOut(
-        access_token=create_access_token(str(user.id), user.role.value),
-        expires_in=int(access_token_ttl().total_seconds()),
-        user=to_user_out(user),
-    )
+    return _token_for(user)
 
 
 @router.get(

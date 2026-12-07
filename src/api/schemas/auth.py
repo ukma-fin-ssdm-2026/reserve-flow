@@ -1,8 +1,9 @@
 """Схеми автентифікації (ADR-003, L5-12)."""
 
 from enum import Enum
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, StringConstraints
 
 
 class Role(str, Enum):
@@ -27,6 +28,33 @@ class TokenRequest(BaseModel):
         max_length=128,
         description="Пароль",
         examples=["your-password"],
+    )
+
+
+class RegisterRequest(BaseModel):
+    """Дані для самостійної реєстрації (FR-001)."""
+
+    email: EmailStr = Field(
+        ...,
+        description="Email; має бути унікальним (без урахування регістру)",
+        examples=["student@ukma.edu.ua"],
+    )
+    full_name: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=2, max_length=100)
+    ] = Field(..., description="Ім'я та прізвище (2–100 символів)", examples=["Олена Петренко"])
+    password: str = Field(
+        ...,
+        min_length=1,
+        max_length=128,
+        description="Пароль: щонайменше 8 символів, хоча б одна літера й одна цифра, "
+        "не більше 72 байтів у UTF-8 (обмеження bcrypt)",
+        examples=["your-password1"],
+    )
+    # Адміністратора самостійно зареєструвати не можна: лише клієнт або постачальник.
+    role: Literal[Role.CLIENT, Role.PROVIDER] = Field(
+        Role.CLIENT,
+        description="Роль нового користувача: `Client` (за замовчуванням) або `Provider`",
+        examples=["Client"],
     )
 
 

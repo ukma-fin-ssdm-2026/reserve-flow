@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import Login from "./components/Login.jsx";
+import Register from "./components/Register.jsx";
 import SlotSearch from "./components/SlotSearch.jsx";
 import BookingList from "./components/BookingList.jsx";
 import LangSwitch from "./components/LangSwitch.jsx";
@@ -21,6 +22,7 @@ export default function App() {
   const [session, setSession] = useState(loadSession);
   const [tab, setTab] = useState(null);
   const [lang, setLang] = useState(loadLang);
+  const [authView, setAuthView] = useState("login");
 
   useEffect(() => {
     saveLang(lang);
@@ -48,12 +50,27 @@ export default function App() {
       // ігноруємо
     }
     setSession(null);
+    setAuthView("login");
   }
 
   if (!session) {
     return (
       <main className="container">
-        <Login onLogin={handleLogin} lang={lang} onLangChange={handleLangChange} />
+        {authView === "register" ? (
+          <Register
+            onLogin={handleLogin}
+            onShowLogin={() => setAuthView("login")}
+            lang={lang}
+            onLangChange={handleLangChange}
+          />
+        ) : (
+          <Login
+            onLogin={handleLogin}
+            onShowRegister={() => setAuthView("register")}
+            lang={lang}
+            onLangChange={handleLangChange}
+          />
+        )}
       </main>
     );
   }

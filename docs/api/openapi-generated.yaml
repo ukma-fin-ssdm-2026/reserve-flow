@@ -29,6 +29,48 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HealthOut'
+  /api/v1/auth/register:
+    post:
+      tags:
+      - auth
+      summary: Зареєструватися
+      description: 'Створює обліковий запис клієнта (`Client`, за замовчуванням) або
+        постачальника (`Provider`) і одразу повертає JWT — окремо входити не потрібно.
+        Зареєструватися адміністратором не можна.
+
+
+        Пароль: щонайменше 8 символів, хоча б одна літера й одна цифра, не більше
+        72 байтів у UTF-8. Зберігається лише bcrypt-хеш.
+
+
+        Email уже зайнятий (без урахування регістру) → `409 EMAIL_ALREADY_USED`; слабкий
+        пароль, некоректний email, ім''я чи роль → `422 VALIDATION_ERROR`.'
+      operationId: register_api_v1_auth_register_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenOut'
+        '409':
+          description: Конфлікт стану ресурсу
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Помилка валідації вхідних даних
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v1/auth/token:
     post:
       tags:
@@ -892,6 +934,7 @@ components:
       - CANCELLATION_TOO_LATE
       - INVALID_STATUS_TRANSITION
       - ACTIVE_BOOKING_NEEDS_CONFIRMATION
+      - EMAIL_ALREADY_USED
       - VALIDATION_ERROR
       - INTERNAL_ERROR
       - SERVICE_UNAVAILABLE
@@ -1029,6 +1072,49 @@ components:
       - has_more
       title: PaginationInfo
       description: Метадані сторінки.
+    RegisterRequest:
+      properties:
+        email:
+          type: string
+          format: email
+          title: Email
+          description: Email; має бути унікальним (без урахування регістру)
+          examples:
+          - student@ukma.edu.ua
+        full_name:
+          type: string
+          maxLength: 100
+          minLength: 2
+          title: Full Name
+          description: Ім'я та прізвище (2–100 символів)
+          examples:
+          - Олена Петренко
+        password:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Password
+          description: 'Пароль: щонайменше 8 символів, хоча б одна літера й одна цифра,
+            не більше 72 байтів у UTF-8 (обмеження bcrypt)'
+          examples:
+          - your-password1
+        role:
+          type: string
+          enum:
+          - Client
+          - Provider
+          title: Role
+          description: 'Роль нового користувача: `Client` (за замовчуванням) або `Provider`'
+          default: Client
+          examples:
+          - Client
+      type: object
+      required:
+      - email
+      - full_name
+      - password
+      title: RegisterRequest
+      description: Дані для самостійної реєстрації (FR-001).
     Role:
       type: string
       enum:
