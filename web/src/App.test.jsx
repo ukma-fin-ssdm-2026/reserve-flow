@@ -101,13 +101,15 @@ describe("App language switch (FR-004, TC-021)", () => {
     expect(auditTab).toBeTruthy();
     fireEvent.click(auditTab);
 
-    expect(await screen.findByText("Створення бронювання")).toBeTruthy();
-    expect(screen.getByText(/client@ukma\.edu\.ua/)).toBeTruthy();
+    expect(await screen.findByText(/client@ukma\.edu\.ua/)).toBeTruthy();
+    expect(screen.getByText(/деталі: Семінар/)).toBeTruthy();
+    expect(screen.getAllByText("Створення бронювання")).toHaveLength(2);
 
     fireEvent.click(screen.getByRole("button", { name: "EN" }));
 
     expect(screen.getByRole("button", { name: "Audit Log" })).toBeTruthy();
-    expect(screen.getByText("Booking created")).toBeTruthy();
+    expect(await screen.findByText(/details: Семінар/)).toBeTruthy();
+    expect(screen.getAllByText("Booking created")).toHaveLength(2);
   });
 });
 
