@@ -12,7 +12,7 @@
 | 2 | Немає тайм-аутів на підключення і запити до PostgreSQL | B / E | 🔴 критичний | ✅ виправлено, #437 | — |
 | 3 | `SELECT … FOR UPDATE` без `lock_timeout` | E | 🔴 критичний | ✅ виправлено, #437 | — |
 | 4 | Бронювання й аудит комітяться в різних транзакціях | A / D | 🔴 критичний | ✅ виправлено, #437 | — |
-| 5 | `GET /bookings`: уся таблиця + N+1 запитів; те саме в `GET /slots` (`search_slots`) | E | 🟠 високий | 🟡 частково: `GET /bookings` — #475 (#467); `search_slots` — відкрито (§4) | Лавришин |
+| 5 | `GET /bookings`: уся таблиця + N+1 запитів; те саме в `GET /slots` (`search_slots`) | E | 🟠 високий | ✅ виправлено: `GET /bookings` — #475 (#467); `search_slots` — Ромах | Лавришин |
 | 6 | Гонка при зміні статусу бронювання (lost update) | D | 🟠 високий | ✅ виправлено, #437 | — |
 | 7 | Health check «healthy», навіть коли БД лежить | B / D | 🟠 високий | ✅ виправлено, #476 (бонус, #458) | — |
 | 8 | Конфігурація перевіряється лише під час запиту | C / D | 🟠 високий | ✅ виправлено, #471 | Покормяк |
@@ -24,7 +24,7 @@
 | 13 | Слабка валідація `purpose` / `reason` | C | 🟡 середній | ✅ виправлено, #478 (#455) | Балабанов |
 | 14 | Невідомі HTTP-коди маркуються як `INTERNAL_ERROR` | A | 🟢 низький | ✅ виправлено, #480 | Ромах |
 
-**Підсумок:** виправлено 14 із 15 повністю і №5 — частково (№1, №2, №3, №4, №6 — #437; №5 — `GET /bookings` у #475; №7 — #476; №8 — #471; №9a, №13 — #478; №9b — #443; №10 — #481; №11 — #474; №12 — #479; №14 — #480); відкрита — друга половина №5 (`search_slots`, §4).
+**Підсумок:** виправлено 15 із 15 повністю (№1, №2, №3, №4, №6 — #437; №5 — `GET /bookings` у #475 та `search_slots` у `routes/slots.py`; №7 — #476; №8 — #471; №9a, №13 — #478; №9b — #443; №10 — #481; №11 — #474; №12 — #479; №14 — #480); відкритих проблем не залишилось.
 
 ## 2. Виправлення: до / після, патерн, режим відмови
 
@@ -219,6 +219,31 @@ return page_of([_to_out(b) for b in rows], params, total)
 - **Відновлення:** не потрібне.
 - **Тест:** `tests/reliability/test_bookings_list_query.py` — клієнт бачить лише свої, постачальник — лише у своїх кімнатах; пагінація й кількість запитів.
 
+### №5 (друга половина). `GET /slots` (`search_slots`): фільтрація й пагінація в SQL — Ромах
+
+```python
+# До: усі слоти з приміщеннями + усі активні бронювання в пам'ять, фільтр дати/часу і paginate у Python
+rows = session.exec(stmt).all()
+booked_ids = set(session.exec(select(Booking.slot_id).where(...)).all())
+slots_out = [_slot_to_out(slot) for slot, _ in rows if _matches_slot_filter(...)]
+return paginate(slots_out, params)
+
+# Після (routes/slots.py): NOT EXISTS, межі дати й часу за Києвом, COUNT і OFFSET/LIMIT — у SQL
+stmt = _free_slots_query()  # is_available IS TRUE AND NOT EXISTS (Pending / Confirmed)
+stmt = _apply_room_filters(stmt, room_id, capacity, has_projector, is_shelter, building)
+stmt = _apply_time_filters(stmt, search_date, start, end)
+total = session.exec(select(func.count()).select_from(stmt.subquery())).one()
+rows = session.exec(stmt.order_by(TimeSlot.start_time, TimeSlot.id)
+                        .offset(params.offset).limit(params.limit)).all()
+return page_of([_slot_to_out(slot) for slot in rows], params, total)
+```
+
+- **Патерн:** обмеження обсягу роботи на запит (`NOT EXISTS` за частковим унікальним індексом `uq_bookings_active_slot`, діапазон `start_time` за індексом `ix_time_slots_room_start`, `COUNT` і `OFFSET/LIMIT` зі сталим `ORDER BY start_time, id`).
+- **Режим відмови:** **швидка відмова (fail fast)** — некоректний інтервал `end <= start` або `limit > 100` дає `422`, а повільна БД обмежена тайм-аутом із №2 (`503` + `Retry-After`). На одну сторінку пошук виконує рівно 2 SQL-запити (`COUNT` і сторінка з `LIMIT`) незалежно від кількості слотів і бронювань.
+- **Що бачить користувач:** детермінована сторінка вільних слотів зі швидкою відповіддю на будь-якому розмірі БД.
+- **Відновлення:** не потрібне.
+- **Тест:** `tests/reliability/test_slots_search_query.py` — `NOT EXISTS` для `Pending`/`Confirmed` без дублювання слотів з історією `Cancelled`/`Rejected`, межа доби й зимовий/літній час Києва, сталий порядок сторінок, перевірка `EXISTS`/`LIMIT` у SQL і сталої кількості запитів (2 на пошук слотів).
+
 ### №11. Перевірка `X-Correlation-ID` — #474 (#468, Лавришин)
 
 ```python
@@ -362,11 +387,7 @@ def _default_http_error(status_code: int) -> tuple[ErrorCode, str]:
 
 ## 4. Відкриті проблеми
 
-| № | Що лишилось | Де | Ризик | Як виправити |
-|---|---|---|---|---|
-| 5 (друга половина) | `search_slots` вантажить усі слоти з приміщеннями і всі активні бронювання, фільтрує за датою й часом і ріже сторінку в Python (`paginate`) | `routes/slots.py` — `search_slots` | Час і пам'ять ростуть лінійно з кількістю слотів і бронювань; на великій БД `GET /slots` впирається в тайм-аут №2 (`503`) | Так само, як у `GET /bookings` (#475): фільтри за датою/часом і «немає активного бронювання» (`NOT EXISTS`) — у `WHERE`, `COUNT` і `OFFSET/LIMIT` — у SQL зі сталим `ORDER BY` |
-
-Решту 14 знахідок виправлено повністю (останню, №10, — у #481). Нові знахідки учасників нумеруються з №15 у `scavenger-hunt.md`.
+Усі 15 знахідок надійності з Лаб 9 виправлено повністю: останню відкриту проблему з §4 — другу половину №5 (`search_slots` у `routes/slots.py`) — закрито перенесенням `NOT EXISTS`, фільтрів дати/часу, `COUNT` і `OFFSET/LIMIT` зі сталим `ORDER BY` на рівень SQL (покрито тестом `tests/reliability/test_slots_search_query.py`). Нові знахідки учасників нумеруються з №15 у `scavenger-hunt.md`.
 
 ## 5. Тести надійності
 
@@ -384,6 +405,7 @@ def _default_http_error(status_code: int) -> tuple[ErrorCode, str]:
 | Зовнішня відмова (ін'єкція збою) | `tests/reliability/test_health_db.py` | зламана / недоступна БД → health `503` |
 | Обробка помилки | `tests/reliability/test_correlation_id.py` | невалідний заголовок → новий UUID, запит не падає |
 | Регресія | `tests/reliability/test_bookings_list_query.py` | фільтр доступу й пагінація в SQL |
+| Регресія / Граничний | `tests/reliability/test_slots_search_query.py` | `NOT EXISTS`, київський час (межа доби, DST) і пагінація `GET /slots` у SQL |
 | Обробка помилки | `tests/reliability/test_booking_exception_scope.py` | сигнал завершення — без `rollback`; помилка застосунку — відкат, слот доступний |
 | Обробка помилки | `tests/reliability/test_http_exception_codes.py` | невідомі 4xx → `BAD_REQUEST`, 5xx → `INTERNAL_ERROR` |
 | Зовнішня відмова (ін'єкція збою) | `tests/reliability/test_openapi_export_resilience.py` | помилка запису / відсутній `yaml` → лог зі стеком, сервер стартує |

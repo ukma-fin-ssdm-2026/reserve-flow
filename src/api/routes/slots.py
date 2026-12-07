@@ -1,11 +1,14 @@
 """Кінцеві точки для роботи з часовими слотами."""
 
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Path, Query, status
-from sqlmodel import Session, select
+from sqlalchemy import String
+from sqlalchemy.ext.compiler import compiles
+from sqlalchemy.sql.expression import FunctionElement
+from sqlmodel import Session, func, select
 
 from config import API_PREFIX
 from db import get_session
@@ -14,7 +17,7 @@ from errors import AppError, ErrorCode, ErrorDetail, error_responses
 from mocks import KYIV
 from models import Booking, BookingStatus, Room, TimeSlot
 from schemas.auth import Role, UserOut
-from schemas.common import Page, PaginationParams, paginate, pagination_params
+from schemas.common import Page, PaginationParams, page_of, pagination_params
 from schemas.rooms import BuildingEnum
 from schemas.slots import SlotOut, SlotPatchIn
 
@@ -59,20 +62,51 @@ def _validate_time_range(start, end) -> None:
         )
 
 
-def _build_slots_query(
+class _KyivHms(FunctionElement):
+    """Час доби (HH:MM:SS) у часовому поясі Europe/Kyiv на боці СКБД."""
+
+    type = String()
+    inherit_cache = True
+
+
+@compiles(_KyivHms, "postgresql")
+def _compile_kyiv_hms_pg(element, compiler, **kw) -> str:
+    (col,) = list(element.clauses)
+    return f"to_char(timezone('Europe/Kyiv', {compiler.process(col, **kw)}), 'HH24:MI:SS')"
+
+
+@compiles(_KyivHms, "sqlite")
+def _compile_kyiv_hms_sqlite(element, compiler, **kw) -> str:
+    (col,) = list(element.clauses)
+    return f"kyiv_hms({compiler.process(col, **kw)})"
+
+
+def _free_slots_query():
+    """Базовий SQL-запит вільних слотів: не закриті й без активного бронювання (NOT EXISTS)."""
+    active_booking = (
+        select(Booking.id)
+        .where(
+            Booking.slot_id == TimeSlot.id,
+            Booking.status.in_([BookingStatus.PENDING, BookingStatus.CONFIRMED]),
+        )
+        .exists()
+    )
+    return (
+        select(TimeSlot)
+        .join(Room, TimeSlot.room_id == Room.id)
+        .where(TimeSlot.is_available.is_(True), ~active_booking)
+    )
+
+
+def _apply_room_filters(
+    stmt,
     room_id: UUID | None,
     capacity: int | None,
     has_projector: bool | None,
     is_shelter: bool | None,
     building: BuildingEnum | None,
 ):
-    """Helper function to build the SQL query for searching available slots based on filters."""
-    stmt = (
-        select(TimeSlot, Room)
-        .join(Room, TimeSlot.room_id == Room.id)
-        .where(TimeSlot.is_available.is_(True))
-    )
-
+    """Додає до SQL-запиту фільтри за приміщенням і його властивостями."""
     if room_id is not None:
         stmt = stmt.where(TimeSlot.room_id == room_id)
     if capacity is not None:
@@ -83,32 +117,27 @@ def _build_slots_query(
         stmt = stmt.where(Room.is_shelter == is_shelter)
     if building is not None:
         stmt = stmt.where(Room.building_ua == building.value)
-
     return stmt
 
 
-def _matches_slot_filter(
-    slot: TimeSlot,
-    booked_ids: set[UUID],
+def _apply_time_filters(
+    stmt,
     search_date: date | None,
     start: time | None,
     end: time | None,
-) -> bool:
-    """Helper function to check if a slot matches the provided filters."""
-    if slot.id in booked_ids:
-        return False
-
-    starts = _to_kyiv(slot.start_time)
-    ends = _to_kyiv(slot.end_time)
-
-    if search_date and starts.date() != search_date:
-        return False
-    if start and starts.time().strftime("%H:%M:%S") < start.strftime("%H:%M:%S"):
-        return False
-    if end and ends.time().strftime("%H:%M:%S") > end.strftime("%H:%M:%S"):
-        return False
-
-    return True
+):
+    """Додає до SQL-запиту фільтри за датою та інтервалом часу (за Києвом)."""
+    if search_date is not None:
+        day_start = datetime.combine(search_date, time.min, tzinfo=KYIV).astimezone(timezone.utc)
+        day_end = datetime.combine(
+            search_date + timedelta(days=1), time.min, tzinfo=KYIV
+        ).astimezone(timezone.utc)
+        stmt = stmt.where(TimeSlot.start_time >= day_start, TimeSlot.start_time < day_end)
+    if start is not None:
+        stmt = stmt.where(_KyivHms(TimeSlot.start_time) >= start.strftime("%H:%M:%S"))
+    if end is not None:
+        stmt = stmt.where(_KyivHms(TimeSlot.end_time) <= end.strftime("%H:%M:%S"))
+    return stmt
 
 
 @router.get(
@@ -142,25 +171,17 @@ def search_slots(
     building: BuildingEnum | None = Query(None, description="Корпус"),
     params: PaginationParams = Depends(pagination_params),
 ) -> Page[SlotOut]:
-    """Фільтрує слоти в БД та повертає результат."""
+    """Фільтрує й пагінує вільні слоти на боці БД (Лаб 9, №5)."""
     _validate_time_range(start, end)
-    stmt = _build_slots_query(room_id, capacity, has_projector, is_shelter, building)
-    rows = session.exec(stmt).all()
+    stmt = _free_slots_query()
+    stmt = _apply_room_filters(stmt, room_id, capacity, has_projector, is_shelter, building)
+    stmt = _apply_time_filters(stmt, search_date, start, end)
 
-    booked_ids = set(
-        session.exec(
-            select(Booking.slot_id).where(
-                Booking.status.in_([BookingStatus.PENDING, BookingStatus.CONFIRMED])
-            )
-        ).all()
-    )
-
-    slots_out: list[SlotOut] = []
-    for slot, _room in rows:
-        if _matches_slot_filter(slot, booked_ids, search_date, start, end):
-            slots_out.append(_slot_to_out(slot))
-
-    return paginate(slots_out, params)
+    total = session.exec(select(func.count()).select_from(stmt.subquery())).one()
+    rows = session.exec(
+        stmt.order_by(TimeSlot.start_time, TimeSlot.id).offset(params.offset).limit(params.limit)
+    ).all()
+    return page_of([_slot_to_out(slot) for slot in rows], params, total)
 
 
 @router.patch(
