@@ -53,6 +53,10 @@ uvicorn main:app --app-dir src/api --reload --port 3000
 python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
+**Реєстрація** (FR-001): `POST /api/v1/auth/register` з `email`, `full_name`, `password` і `role` (`Client` або `Provider`) створює акаунт і одразу повертає JWT; у веб-інтерфейсі — посилання «Зареєструватися» на формі входу.
+
+**Мій акаунт** (FR-017): `PATCH /api/v1/auth/me` змінює ім'я та налаштування нагадувань, `POST /api/v1/auth/me/password` — пароль (потрібен поточний). У веб-інтерфейсі — вкладка «Мій акаунт».
+
 **Вхід** (ADR-003): `POST /api/v1/auth/token` з email і паролем повертає JWT (строк дії — `ACCESS_TOKEN_EXPIRE_MINUTES`, 30 хв). Тестові користувачі після seed: `client@ukma.edu.ua`, `provider@ukma.edu.ua`, `admin@ukma.edu.ua`; пароль — ваш `SEED_USER_PASSWORD`. У Swagger UI вставте `access_token` у **Authorize**.
 
 Адреса Swagger UI після локального запуску: [http://localhost:3000/api-docs](http://localhost:3000/api-docs)

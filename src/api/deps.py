@@ -43,6 +43,7 @@ def to_user_out(user: User) -> UserOut:
         email=user.email,
         full_name=user.full_name,
         role=Role(user.role.value),
+        notifications_enabled=user.notifications_enabled,
     )
 
 

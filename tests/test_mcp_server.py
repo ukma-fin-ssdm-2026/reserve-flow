@@ -25,6 +25,9 @@ EXPECTED_TOOLS = {
     "health_check_api_v1_health_get": "check_health",
     "issue_token_api_v1_auth_token_post": "issue_token",  # nosec B105 — назва інструмента
     "read_me_api_v1_auth_me_get": "who_am_i",
+    "register_api_v1_auth_register_post": "register_user",
+    "patch_me_api_v1_auth_me_patch": "update_my_profile",
+    "post_my_password_api_v1_auth_me_password_post": "change_my_password",
     "search_slots_api_v1_slots_get": "search_slots",
     "patch_slot_api_v1_slots__slot_id__patch": "update_slot_availability",
     "get_room_api_v1_rooms__room_id__get": "get_room",

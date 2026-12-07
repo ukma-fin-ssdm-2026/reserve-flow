@@ -38,6 +38,58 @@
         }
       }
     },
+    "/api/v1/auth/register": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Зареєструватися",
+        "description": "Створює обліковий запис клієнта (`Client`, за замовчуванням) або постачальника (`Provider`) і одразу повертає JWT — окремо входити не потрібно. Зареєструватися адміністратором не можна.\n\nПароль: щонайменше 8 символів, хоча б одна літера й одна цифра, не більше 72 байтів у UTF-8. Зберігається лише bcrypt-хеш.\n\nEmail уже зайнятий (без урахування регістру) → `409 EMAIL_ALREADY_USED`; слабкий пароль, некоректний email, ім'я чи роль → `422 VALIDATION_ERROR`.",
+        "operationId": "register_api_v1_auth_register_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфлікт стану ресурсу",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Помилка валідації вхідних даних",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/token": {
       "post": {
         "tags": [
@@ -121,6 +173,121 @@
           },
           "401": {
             "description": "Немає токена або токен недійсний",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Змінити свій профіль",
+        "description": "Змінює ім'я (`full_name`) та / або налаштування нагадувань (`notifications_enabled`, FR-014) поточного користувача. Передайте лише поля, які треба змінити; хоча б одне обов'язкове.\n\nEmail і роль змінити не можна. Некоректні дані → `422 VALIDATION_ERROR`.",
+        "operationId": "patch_me_api_v1_auth_me_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Немає токена або токен недійсний",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Помилка валідації вхідних даних",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/me/password": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Змінити пароль",
+        "description": "Змінює пароль поточного користувача після перевірки поточного пароля.\n\nНевірний поточний пароль → `400 INVALID_CURRENT_PASSWORD`; новий пароль не відповідає правилам → `422 VALIDATION_ERROR`.\n\nУже видані токени діють до кінця строку (`ACCESS_TOKEN_EXPIRE_MINUTES`).",
+        "operationId": "post_my_password_api_v1_auth_me_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "Некоректний запит",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Немає токена або токен недійсний",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Помилка валідації вхідних даних",
             "content": {
               "application/json": {
                 "schema": {
@@ -1536,6 +1703,8 @@
           "CANCELLATION_TOO_LATE",
           "INVALID_STATUS_TRANSITION",
           "ACTIVE_BOOKING_NEEDS_CONFIRMATION",
+          "EMAIL_ALREADY_USED",
+          "INVALID_CURRENT_PASSWORD",
           "VALIDATION_ERROR",
           "INTERNAL_ERROR",
           "SERVICE_UNAVAILABLE"
@@ -1744,6 +1913,130 @@
         ],
         "title": "PaginationInfo",
         "description": "Метадані сторінки."
+      },
+      "PasswordChange": {
+        "properties": {
+          "current_password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Current Password",
+            "description": "Поточний пароль",
+            "examples": [
+              "old-pass1"
+            ]
+          },
+          "new_password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "New Password",
+            "description": "Новий пароль: щонайменше 8 символів, хоча б одна літера й одна цифра, не більше 72 байтів у UTF-8 (обмеження bcrypt)",
+            "examples": [
+              "new-pass2"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "title": "PasswordChange",
+        "description": "Зміна власного пароля (FR-017)."
+      },
+      "ProfileUpdate": {
+        "properties": {
+          "full_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name",
+            "description": "Нове ім'я та прізвище (2–100 символів)",
+            "examples": [
+              "Олена Петренко"
+            ]
+          },
+          "notifications_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notifications Enabled",
+            "description": "Отримувати нагадування про бронювання (FR-014)",
+            "examples": [
+              false
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ProfileUpdate",
+        "description": "Зміна власного профілю (FR-017). Передаються лише поля, які треба змінити.\n\nEmail і роль тут змінити не можна: email — логін (зміна потребує підтвердження),\nроль самому собі не підвищують."
+      },
+      "RegisterRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email",
+            "description": "Email; має бути унікальним (без урахування регістру)",
+            "examples": [
+              "student@ukma.edu.ua"
+            ]
+          },
+          "full_name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 2,
+            "title": "Full Name",
+            "description": "Ім'я та прізвище (2–100 символів)",
+            "examples": [
+              "Олена Петренко"
+            ]
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Password",
+            "description": "Пароль: щонайменше 8 символів, хоча б одна літера й одна цифра, не більше 72 байтів у UTF-8 (обмеження bcrypt)",
+            "examples": [
+              "your-password1"
+            ]
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "Client",
+              "Provider"
+            ],
+            "title": "Role",
+            "description": "Роль нового користувача: `Client` (за замовчуванням) або `Provider`",
+            "default": "Client",
+            "examples": [
+              "Client"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "full_name",
+          "password"
+        ],
+        "title": "RegisterRequest",
+        "description": "Дані для самостійної реєстрації (FR-001)."
       },
       "Role": {
         "type": "string",
@@ -2023,6 +2316,15 @@
             "description": "Роль",
             "examples": [
               "Client"
+            ]
+          },
+          "notifications_enabled": {
+            "type": "boolean",
+            "title": "Notifications Enabled",
+            "description": "Чи надсилати нагадування про бронювання (FR-014)",
+            "default": true,
+            "examples": [
+              true
             ]
           }
         },

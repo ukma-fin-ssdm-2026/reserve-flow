@@ -33,6 +33,8 @@ const ERROR_MESSAGES_EN = {
   INVALID_STATUS_TRANSITION: "This booking status change is not allowed.",
   ACTIVE_BOOKING_NEEDS_CONFIRMATION:
     "This slot has an active booking and cannot be closed directly.",
+  EMAIL_ALREADY_USED: "An account with this email already exists.",
+  INVALID_CURRENT_PASSWORD: "Current password is incorrect.",
   SERVICE_UNAVAILABLE: "Service is temporarily unavailable. Please try again in a few seconds.",
   INTERNAL_ERROR: "Internal server error. Please try again later.",
 };
@@ -59,21 +61,48 @@ const DICT = {
   ],
   invalidCredentials: ["Неправильний email або пароль", "Invalid email or password"],
   testAccounts: ["Тестові акаунти:", "Test accounts:"],
+  noAccount: ["Немає акаунта?", "No account yet?"],
+  toRegister: ["Зареєструватися", "Sign up"],
+  register: {
+    title: ["Реєстрація", "Sign up"],
+    fullName: ["Ім'я та прізвище", "Full name"],
+    role: ["Я хочу", "I want to"],
+    roleClient: ["бронювати приміщення (клієнт)", "book rooms (client)"],
+    roleProvider: ["надавати приміщення (постачальник)", "offer rooms (provider)"],
+    passwordHint: [
+      "Щонайменше 8 символів, хоча б одна літера й одна цифра.",
+      "At least 8 characters, including a letter and a digit.",
+    ],
+    submit: ["Зареєструватися", "Sign up"],
+    submitting: ["Реєстрація…", "Signing up…"],
+    haveAccount: ["Вже маєте акаунт?", "Already have an account?"],
+    toLogin: ["Увійти", "Sign in"],
+    tooShort: ["Пароль має містити щонайменше 8 символів.", "Password must be at least 8 characters."],
+    noLetter: ["Пароль має містити хоча б одну літеру.", "Password must contain a letter."],
+    noDigit: ["Пароль має містити хоча б одну цифру.", "Password must contain a digit."],
+    tooLong: [
+      "Пароль задовгий (не більше 72 байтів).",
+      "Password is too long (72 bytes max).",
+    ],
+  },
   logout: ["Вийти", "Sign out"],
   langSwitchLabel: ["Мова інтерфейсу", "Interface language"],
   tabs: {
     Client: tabList([
       ["slots", "Пошук і бронювання", "Search & Book"],
       ["bookings", "Мої бронювання", "My Bookings"],
+      ["account", "Мій акаунт", "My Account"],
     ]),
     Provider: tabList([
       ["bookings", "Заявки на мої приміщення", "Room Requests"],
       ["slots", "Слоти", "Time Slots"],
+      ["account", "Мій акаунт", "My Account"],
     ]),
     Admin: tabList([
       ["bookings", "Усі бронювання", "All Bookings"],
       ["slots", "Слоти", "Time Slots"],
       ["audit", "Журнал дій", "Audit Log"],
+      ["account", "Мій акаунт", "My Account"],
     ]),
   },
   roles: {
@@ -143,6 +172,31 @@ const DICT = {
     back: ["Назад", "Back"],
     statusChanged: fmt("Статус змінено: {0}.", "Status updated: {0}."),
     loadMore: ["Показати ще", "Load more"],
+  },
+  account: {
+    profileTitle: ["Профіль", "Profile"],
+    email: ["Email", "Email"],
+    role: ["Роль", "Role"],
+    readOnlyHint: [
+      "Email і роль змінити не можна.",
+      "Email and role cannot be changed.",
+    ],
+    fullName: ["Ім'я та прізвище", "Full name"],
+    notifications: [
+      "Надсилати нагадування про бронювання",
+      "Send booking reminders",
+    ],
+    save: ["Зберегти", "Save"],
+    saving: ["Збереження…", "Saving…"],
+    saved: ["Профіль збережено.", "Profile saved."],
+    passwordTitle: ["Зміна пароля", "Change password"],
+    currentPassword: ["Поточний пароль", "Current password"],
+    newPassword: ["Новий пароль", "New password"],
+    confirmPassword: ["Повторіть новий пароль", "Repeat new password"],
+    mismatch: ["Нові паролі не збігаються.", "New passwords do not match."],
+    changePassword: ["Змінити пароль", "Change password"],
+    changingPassword: ["Зміна…", "Changing…"],
+    passwordChanged: ["Пароль змінено.", "Password changed."],
   },
   audit: {
     actionLabel: ["Дія", "Action"],
@@ -241,6 +295,13 @@ export function translateError(err, lang = "uk", { isLogin = false } = {}) {
     }
   }
   return err?.message || t.networkError;
+}
+
+/** Як translateError, але українською додає деталі сервера (яке поле й що з ним не так). */
+export function translateErrorWithDetails(err, lang = "uk") {
+  const details =
+    lang !== "en" && err?.details?.length ? " " + err.details.map((d) => d.issue).join("; ") : "";
+  return translateError(err, lang) + details;
 }
 
 {/*Використання ШІ: в локалізації допомогала ШІ Gemini. Код перевірено учасником команди.*/}

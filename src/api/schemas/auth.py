@@ -1,8 +1,9 @@
 """Схеми автентифікації (ADR-003, L5-12)."""
 
 from enum import Enum
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, StringConstraints, model_validator
 
 
 class Role(str, Enum):
@@ -30,6 +31,41 @@ class TokenRequest(BaseModel):
     )
 
 
+# Ім'я користувача: пробіли на краях обрізаються, далі 2–100 символів
+FullName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=100)]
+
+_PASSWORD_RULES_TEXT = (
+    "щонайменше 8 символів, хоча б одна літера й одна цифра, "
+    "не більше 72 байтів у UTF-8 (обмеження bcrypt)"
+)
+
+
+class RegisterRequest(BaseModel):
+    """Дані для самостійної реєстрації (FR-001)."""
+
+    email: EmailStr = Field(
+        ...,
+        description="Email; має бути унікальним (без урахування регістру)",
+        examples=["student@ukma.edu.ua"],
+    )
+    full_name: FullName = Field(
+        ..., description="Ім'я та прізвище (2–100 символів)", examples=["Олена Петренко"]
+    )
+    password: str = Field(
+        ...,
+        min_length=1,
+        max_length=128,
+        description=f"Пароль: {_PASSWORD_RULES_TEXT}",
+        examples=["your-password1"],
+    )
+    # Адміністратора самостійно зареєструвати не можна: лише клієнт або постачальник.
+    role: Literal[Role.CLIENT, Role.PROVIDER] = Field(
+        Role.CLIENT,
+        description="Роль нового користувача: `Client` (за замовчуванням) або `Provider`",
+        examples=["Client"],
+    )
+
+
 class UserOut(BaseModel):
     """Публічні дані поточного користувача."""
 
@@ -39,6 +75,47 @@ class UserOut(BaseModel):
     email: EmailStr = Field(..., description="Email", examples=["client@ukma.edu.ua"])
     full_name: str = Field(..., description="Ім'я", examples=["Тестовий Клієнт"])
     role: Role = Field(..., description="Роль", examples=["Client"])
+    notifications_enabled: bool = Field(
+        True,
+        description="Чи надсилати нагадування про бронювання (FR-014)",
+        examples=[True],
+    )
+
+
+class ProfileUpdate(BaseModel):
+    """Зміна власного профілю (FR-017). Передаються лише поля, які треба змінити.
+
+    Email і роль тут змінити не можна: email — логін (зміна потребує підтвердження),
+    роль самому собі не підвищують.
+    """
+
+    full_name: FullName | None = Field(
+        None, description="Нове ім'я та прізвище (2–100 символів)", examples=["Олена Петренко"]
+    )
+    notifications_enabled: bool | None = Field(
+        None, description="Отримувати нагадування про бронювання (FR-014)", examples=[False]
+    )
+
+    @model_validator(mode="after")
+    def _at_least_one_field(self) -> "ProfileUpdate":
+        if self.full_name is None and self.notifications_enabled is None:
+            raise ValueError("Передайте хоча б одне поле: full_name або notifications_enabled")
+        return self
+
+
+class PasswordChange(BaseModel):
+    """Зміна власного пароля (FR-017)."""
+
+    current_password: str = Field(
+        ..., min_length=1, max_length=128, description="Поточний пароль", examples=["old-pass1"]
+    )
+    new_password: str = Field(
+        ...,
+        min_length=1,
+        max_length=128,
+        description=f"Новий пароль: {_PASSWORD_RULES_TEXT}",
+        examples=["new-pass2"],
+    )
 
 
 class TokenOut(BaseModel):

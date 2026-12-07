@@ -4,7 +4,7 @@ import { getMessages, translateError } from "../i18n.js";
 import LangSwitch from "./LangSwitch.jsx";
 
 /** Форма входу: email + пароль → JWT (POST /auth/token, ADR-003). */
-export default function Login({ onLogin, lang = "uk", onLangChange }) {
+export default function Login({ onLogin, onShowRegister, lang = "uk", onLangChange }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -69,6 +69,14 @@ export default function Login({ onLogin, lang = "uk", onLangChange }) {
         {t.testAccounts} <code>client@ukma.edu.ua</code>, <code>provider@ukma.edu.ua</code>,{" "}
         <code>admin@ukma.edu.ua</code>
       </p>
+      {onShowRegister && (
+        <p className="hint">
+          {t.noAccount}{" "}
+          <button type="button" className="link" onClick={onShowRegister}>
+            {t.toRegister}
+          </button>
+        </p>
+      )}
     </form>
   );
 }
