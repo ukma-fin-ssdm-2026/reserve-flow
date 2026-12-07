@@ -2,6 +2,7 @@
 
 import os
 from collections.abc import Iterator
+from datetime import datetime, timezone
 from urllib.parse import quote_plus
 
 from dotenv import load_dotenv
@@ -9,6 +10,8 @@ from sqlalchemy import event
 from sqlalchemy.engine import Engine
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
+
+from mocks import KYIV
 
 load_dotenv()
 
@@ -50,6 +53,13 @@ def _postgres_timeouts() -> dict:
     }
 
 
+def _sqlite_kyiv_hms(raw: str) -> str:
+    """Час доби (HH:MM:SS) за Києвом для UTC-рядка timestamp із SQLite."""
+    dt = datetime.fromisoformat(raw)
+    aware = dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+    return aware.astimezone(KYIV).strftime("%H:%M:%S")
+
+
 def make_engine(url: str, **kwargs) -> Engine:
     """PostgreSQL для застосунку; SQLite (зокрема in-memory) для тестів."""
     if url.startswith("sqlite"):
@@ -59,10 +69,11 @@ def make_engine(url: str, **kwargs) -> Engine:
         engine = create_engine(url, **kwargs)
 
         @event.listens_for(engine, "connect")
-        def _enable_fk(dbapi_conn, _record):  # SQLite за замовчуванням ігнорує FK
+        def _configure_sqlite(dbapi_conn, _record):  # SQLite за замовчуванням ігнорує FK
             cur = dbapi_conn.cursor()
             cur.execute("PRAGMA foreign_keys=ON")
             cur.close()
+            dbapi_conn.create_function("kyiv_hms", 1, _sqlite_kyiv_hms, deterministic=True)
 
         return engine
     for key, value in _postgres_timeouts().items():
