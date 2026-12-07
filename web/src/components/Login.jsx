@@ -1,12 +1,15 @@
 import { useState } from "react";
 import { api } from "../api.js";
+import { getMessages, translateError } from "../i18n.js";
+import LangSwitch from "./LangSwitch.jsx";
 
 /** Форма входу: email + пароль → JWT (POST /auth/token, ADR-003). */
-export default function Login({ onLogin }) {
+export default function Login({ onLogin, lang = "uk", onLangChange }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const t = getMessages(lang);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -16,7 +19,7 @@ export default function Login({ onLogin }) {
       const session = await api.login(email.trim(), password);
       onLogin(session);
     } catch (err) {
-      setError(err.status === 401 ? "Неправильний email або пароль" : err.message);
+      setError(translateError(err, lang, { isLogin: true }));
     } finally {
       setLoading(false);
     }
@@ -24,15 +27,18 @@ export default function Login({ onLogin }) {
 
   return (
     <form className="card login" onSubmit={handleSubmit}>
-      <div className="brand">
-        <span className="logo" aria-hidden="true">RF</span>
-        <div>
-          <h1>Reserve Flow</h1>
-          <p className="muted">Бронювання приміщень НаУКМА</p>
+      <div className="login-header">
+        <div className="brand">
+          <span className="logo" aria-hidden="true">RF</span>
+          <div>
+            <h1>Reserve Flow</h1>
+            <p className="muted">{t.subtitle}</p>
+          </div>
         </div>
+        {onLangChange && <LangSwitch lang={lang} onChange={onLangChange} />}
       </div>
       <label>
-        Email
+        {t.email}
         <input
           type="email"
           autoComplete="username"
@@ -42,7 +48,7 @@ export default function Login({ onLogin }) {
         />
       </label>
       <label>
-        Пароль
+        {t.authFieldLabel}
         <input
           type="password"
           autoComplete="current-password"
@@ -57,10 +63,10 @@ export default function Login({ onLogin }) {
         </p>
       )}
       <button type="submit" disabled={loading}>
-        {loading ? "Вхід… (сервер може прокидатися до хвилини)" : "Увійти"}
+        {loading ? t.signingIn : t.signIn}
       </button>
       <p className="hint">
-        Тестові акаунти: <code>client@ukma.edu.ua</code>, <code>provider@ukma.edu.ua</code>,{" "}
+        {t.testAccounts} <code>client@ukma.edu.ua</code>, <code>provider@ukma.edu.ua</code>,{" "}
         <code>admin@ukma.edu.ua</code>
       </p>
     </form>
