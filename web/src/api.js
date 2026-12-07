@@ -76,4 +76,5 @@ export const api = {
         ? { is_available: true }
         : { is_available: false, closure_reason: closureReason },
     }),
+  listAuditLogs: (token, query) => request("/admin/audit-logs", { token, query }),
 };

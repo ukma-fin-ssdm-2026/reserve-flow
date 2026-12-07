@@ -771,8 +771,202 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/admin/audit-logs:
+    get:
+      tags:
+      - admin
+      summary: Переглянути системний журнал аудиту
+      description: 'Повертає сторінку записів системного журналу аудиту за спаданням
+        часу (найновіші події першими, FR-013, US-002). Доступно лише для ролі `Admin`.
+
+
+        Усі фільтри необов''язкові й виконуються на рівні SQL:
+
+        * `action` — тип дії (`BookingCreated`, `BookingConfirmed`, `BookingRejected`,
+        `BookingCancelled`, `SlotStatusChanged` тощо);
+
+        * `user_id` — ID користувача, який виконав дію;
+
+        * `entity_type` — тип об''єкта (`Booking`, `TimeSlot`, `Room`, `User`, `Notification`);
+
+        * `entity_id` — ID конкретного об''єкта.'
+      operationId: list_audit_logs_api_v1_admin_audit_logs_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: action
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/AuditAction'
+          - type: 'null'
+          description: Фільтр за типом дії
+          title: Action
+        description: Фільтр за типом дії
+      - name: user_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          description: Фільтр за ID користувача-ініціатора
+          title: User Id
+        description: Фільтр за ID користувача-ініціатора
+      - name: entity_type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/EntityType'
+          - type: 'null'
+          description: Фільтр за типом сутності
+          title: Entity Type
+        description: Фільтр за типом сутності
+      - name: entity_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          description: Фільтр за ID сутності
+          title: Entity Id
+        description: Фільтр за ID сутності
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          description: Скільки елементів повернути (1–100)
+          default: 20
+          title: Limit
+        description: Скільки елементів повернути (1–100)
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          description: Скільки елементів пропустити від початку
+          default: 0
+          title: Offset
+        description: Скільки елементів пропустити від початку
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_AuditLogOut_'
+        '401':
+          description: Немає токена або токен недійсний
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Недостатньо прав або ресурс належить іншому користувачу
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Помилка валідації вхідних даних
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Сервіс тимчасово недоступний (БД не відповіла вчасно), повторіть
+            пізніше
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 components:
   schemas:
+    ActorType:
+      type: string
+      enum:
+      - User
+      - System
+      title: ActorType
+    AuditAction:
+      type: string
+      enum:
+      - BookingCreated
+      - BookingCancelled
+      - BookingConfirmed
+      - BookingRejected
+      - SlotStatusChanged
+      - RoomRequestSubmitted
+      - RoomApproved
+      - RoomRejected
+      - UserBlocked
+      - UserUnblocked
+      - NotificationFailed
+      title: AuditAction
+    AuditLogOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+          description: Унікальний ID запису журналу
+        actor_type:
+          $ref: '#/components/schemas/ActorType'
+          description: 'Ініціатор дії: User або System'
+        user_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: User Id
+          description: ID користувача (порожнє для системних подій)
+        user_email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: User Email
+          description: Email користувача-ініціатора для зручності аудиту
+        action:
+          $ref: '#/components/schemas/AuditAction'
+          description: Тип зафіксованої події
+        entity_type:
+          $ref: '#/components/schemas/EntityType'
+          description: Тип сутності, над якою виконано дію
+        entity_id:
+          type: string
+          format: uuid
+          title: Entity Id
+          description: ID сутності, над якою виконано дію
+        details:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Details
+          description: Причина або додаткові деталі без ПДн
+        timestamp:
+          type: string
+          format: date-time
+          title: Timestamp
+          description: Часова мітка події в UTC
+      type: object
+      required:
+      - id
+      - actor_type
+      - action
+      - entity_type
+      - entity_id
+      - timestamp
+      title: AuditLogOut
+      description: Запис системного журналу аудиту для панелі адміністратора.
     BookingCreate:
       properties:
         slot_id:
@@ -971,6 +1165,15 @@ components:
       - Research Library
       - Historical and Museum Complex of NaUKMA
       title: BuildingEnumEn
+    EntityType:
+      type: string
+      enum:
+      - User
+      - Room
+      - TimeSlot
+      - Booking
+      - Notification
+      title: EntityType
     ErrorBody:
       properties:
         code:
@@ -1087,6 +1290,21 @@ components:
       - Approved
       - Rejected
       title: ModerationStatusEnum
+    Page_AuditLogOut_:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/AuditLogOut'
+          type: array
+          title: Items
+          description: Елементи поточної сторінки
+        pagination:
+          $ref: '#/components/schemas/PaginationInfo'
+      type: object
+      required:
+      - items
+      - pagination
+      title: Page[AuditLogOut]
     Page_BookingOut_:
       properties:
         items:
@@ -1494,3 +1712,5 @@ tags:
   description: Приміщення
 - name: bookings
   description: Бронювання слотів
+- name: admin
+  description: Адміністрування та системний журнал аудиту (FR-013)

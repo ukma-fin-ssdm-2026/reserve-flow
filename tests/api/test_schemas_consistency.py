@@ -36,6 +36,8 @@ def test_booking_created_at_is_timezone_aware_utc():
         ("RoomOut", "provider_id"),
         ("SlotOut", "id"),
         ("SlotOut", "room_id"),
+        ("AuditLogOut", "id"),
+        ("AuditLogOut", "entity_id"),
     ],
 )
 def test_ids_have_uuid_format_in_openapi(client, schema, field):
