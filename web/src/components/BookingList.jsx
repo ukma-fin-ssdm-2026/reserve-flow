@@ -1,19 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
-import { STATUS_LABELS, allowedActions, formatDateTime, formatSlot } from "../format.js";
-
-const ACTION_LABELS = {
-  Cancelled: "Скасувати бронювання",
-  Confirmed: "Підтвердити",
-  Rejected: "Відхилити",
-};
+import { allowedActions, formatDateTime, formatSlot } from "../format.js";
+import { getMessages, translateBuilding, translateError, translateRoomName } from "../i18n.js";
 
 /**
  * Бронювання поточного користувача (GET /bookings): клієнт бачить свої,
  * постачальник — у своїх приміщеннях, адміністратор — усі.
  * Дії змінюють статус через PATCH /bookings/{id} за правилами D-03.
  */
-export default function BookingList({ session }) {
+export default function BookingList({ session, lang = "uk" }) {
   const { access_token: token, user } = session;
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(null);
@@ -21,6 +16,7 @@ export default function BookingList({ session }) {
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
   const [rejecting, setRejecting] = useState(null); // { id, reason }
+  const t = getMessages(lang);
 
   const load = useCallback(
     async (offset = 0) => {
@@ -32,12 +28,12 @@ export default function BookingList({ session }) {
           offset === 0 ? result : { ...result, items: [...previous.items, ...result.items] }
         );
       } catch (err) {
-        setError(err.message);
+        setError(translateError(err, lang));
       } finally {
         setLoading(false);
       }
     },
-    [token, status]
+    [token, status, lang]
   );
 
   useEffect(() => {
@@ -54,9 +50,9 @@ export default function BookingList({ session }) {
         items: current.items.map((b) => (b.id === updated.id ? updated : b)),
       }));
       setRejecting(null);
-      setNotice(`Статус змінено: ${STATUS_LABELS[newStatus]}.`);
+      setNotice(t.bookings.statusChanged(t.statuses[newStatus]));
     } catch (err) {
-      setError(err.message);
+      setError(translateError(err, lang));
     }
   }
 
@@ -64,10 +60,10 @@ export default function BookingList({ session }) {
     <section className="card">
       <div className="toolbar">
         <label>
-          Статус
+          {t.bookings.statusLabel}
           <select value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="">Усі</option>
-            {Object.entries(STATUS_LABELS).map(([value, label]) => (
+            <option value="">{t.bookings.allStatuses}</option>
+            {Object.entries(t.statuses).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
               </option>
@@ -75,7 +71,7 @@ export default function BookingList({ session }) {
           </select>
         </label>
         <button className="secondary" onClick={() => void load(0)} disabled={loading}>
-          Оновити
+          {t.bookings.refresh}
         </button>
       </div>
 
@@ -86,7 +82,7 @@ export default function BookingList({ session }) {
       )}
       {notice && <p className="notice">{notice}</p>}
 
-      {page && page.items.length === 0 && <p>Бронювань немає.</p>}
+      {page && page.items.length === 0 && <p>{t.bookings.empty}</p>}
       {page && page.items.length > 0 && (
         <ul className="list">
           {page.items.map((booking) => (
@@ -94,19 +90,21 @@ export default function BookingList({ session }) {
               <div>
                 {booking.slot && (
                   <div className="when">
-                    <strong className="time">{formatSlot(booking.slot)}</strong>
+                    <strong className="time">{formatSlot(booking.slot, lang)}</strong>
                     <span className="muted">
-                      {booking.slot.room_name} · {booking.slot.building}, ауд. {booking.slot.room_number}
+                      {translateRoomName(booking.slot.room_name, lang)} ·{" "}
+                      {translateBuilding(booking.slot.building, lang)}, {t.slots.roomNumberPrefix}{" "}
+                      {booking.slot.room_number}
                     </span>
                   </div>
                 )}
                 <span className="purpose">{booking.purpose}</span>{" "}
                 <span className={`badge badge-${booking.status.toLowerCase()}`}>
-                  {STATUS_LABELS[booking.status]}
+                  {t.statuses[booking.status]}
                 </span>
                 <div className="muted">
-                  Створено {formatDateTime(booking.created_at)}
-                  {booking.reason ? ` · причина: ${booking.reason}` : ""}
+                  {t.bookings.createdAt(formatDateTime(booking.created_at, lang))}
+                  {booking.reason ? t.bookings.reasonPrefix(booking.reason) : ""}
                 </div>
               </div>
               <div className="actions">
@@ -119,16 +117,16 @@ export default function BookingList({ session }) {
                     }}
                   >
                     <input
-                      aria-label="Причина відхилення"
-                      placeholder="Причина відхилення"
+                      aria-label={t.bookings.rejectionReasonLabel}
+                      placeholder={t.bookings.rejectionReasonLabel}
                       value={rejecting.reason}
                       onChange={(e) => setRejecting({ id: booking.id, reason: e.target.value })}
                       required
                       maxLength={500}
                     />
-                    <button type="submit">OK</button>
+                    <button type="submit">{t.slots.confirmOk}</button>
                     <button type="button" className="secondary" onClick={() => setRejecting(null)}>
-                      Назад
+                      {t.bookings.back}
                     </button>
                   </form>
                 ) : (
@@ -142,7 +140,7 @@ export default function BookingList({ session }) {
                           : void changeStatus(booking, action)
                       }
                     >
-                      {ACTION_LABELS[action]}
+                      {t.actions[action]}
                     </button>
                   ))
                 )}
@@ -153,7 +151,7 @@ export default function BookingList({ session }) {
       )}
       {page?.pagination.has_more && (
         <button className="secondary" onClick={() => void load(page.items.length)} disabled={loading}>
-          Показати ще
+          {t.bookings.loadMore}
         </button>
       )}
     </section>
