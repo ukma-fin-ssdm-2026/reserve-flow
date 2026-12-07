@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import Login from "./components/Login.jsx";
 import SlotSearch from "./components/SlotSearch.jsx";
 import BookingList from "./components/BookingList.jsx";
+import AuditLogList from "./components/AuditLogList.jsx";
 import LangSwitch from "./components/LangSwitch.jsx";
 import { getMessages, loadLang, saveLang } from "./i18n.js";
 
@@ -91,11 +92,9 @@ export default function App() {
         </span>
       </header>
       <main className="container">
-        {current === "slots" ? (
-          <SlotSearch session={session} lang={lang} />
-        ) : (
-          <BookingList session={session} lang={lang} />
-        )}
+        {current === "slots" && <SlotSearch session={session} lang={lang} />}
+        {current === "bookings" && <BookingList session={session} lang={lang} />}
+        {current === "audit" && <AuditLogList session={session} lang={lang} />}
       </main>
     </>
   );
