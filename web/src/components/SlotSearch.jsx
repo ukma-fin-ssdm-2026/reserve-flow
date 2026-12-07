@@ -1,22 +1,7 @@
 import { useRef, useState } from "react";
 import { api } from "../api.js";
 import { formatTime, groupSlotsByDay } from "../format.js";
-
-const BUILDINGS = [
-  "Корпус 1",
-  "Корпус 2",
-  "Корпус 3",
-  "Корпус 4",
-  "Корпус 5",
-  "Корпус 6",
-  "Корпус 7",
-  "Корпус 8",
-  "Корпус 9",
-  "Корпус 10",
-  "КМЦ",
-  "Наукова бібліотека",
-  "Історико-музейний комплекс НаУКМА",
-];
+import { BUILDINGS, getMessages, translateError } from "../i18n.js";
 
 // Максимум API — 100 на сторінку. API повертає і слоти, що вже почались (бронювати їх не можна),
 // тож якщо на сторінці лише такі, довантажуємо наступну (не більше MAX_EXTRA_PAGES разів).
@@ -47,11 +32,20 @@ function toQuery(filters, offset) {
   };
 }
 
+function formatRoomSummary(room, lang, tSlots) {
+  if (!room) return tSlots.roomFallback;
+  const name = lang === "en" ? room.name_en || room.name_ua : room.name_ua;
+  const building = lang === "en" ? room.building_en || room.building_ua : room.building_ua;
+  const projector = room.has_projector ? tSlots.projectorTag : "";
+  const shelter = room.is_shelter ? tSlots.shelterTag : "";
+  return `${name} · ${building}, ${tSlots.roomNumberPrefix} ${room.room_number} · ${tSlots.seats(room.capacity)}${projector}${shelter}`;
+}
+
 /**
  * Пошук вільних слотів (GET /slots, FR-003/FR-004).
  * Клієнт бронює слот (POST /bookings), постачальник закриває слот (PATCH /slots/{id}).
  */
-export default function SlotSearch({ session }) {
+export default function SlotSearch({ session, lang = "uk" }) {
   const { access_token: token, user } = session;
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [page, setPage] = useState(null);
@@ -61,6 +55,7 @@ export default function SlotSearch({ session }) {
   const [loading, setLoading] = useState(false);
   const [active, setActive] = useState(null); // { slotId, text }
   const roomCache = useRef({});
+  const t = getMessages(lang);
 
   function update(field, value) {
     setFilters((current) => ({ ...current, [field]: value }));
@@ -101,7 +96,7 @@ export default function SlotSearch({ session }) {
       );
       await loadRooms(items);
     } catch (err) {
-      setError(err.message);
+      setError(translateError(err, lang));
     } finally {
       setLoading(false);
     }
@@ -113,10 +108,10 @@ export default function SlotSearch({ session }) {
     try {
       if (user.role === "Client") {
         await api.createBooking(token, slot.id, active.text);
-        setNotice("Бронювання створено — воно очікує підтвердження постачальника.");
+        setNotice(t.slots.bookingCreated);
       } else {
         await api.updateSlot(token, slot.id, false, active.text);
-        setNotice("Слот закрито.");
+        setNotice(t.slots.slotClosed);
       }
       setActive(null);
       setPage((current) => ({
@@ -124,14 +119,14 @@ export default function SlotSearch({ session }) {
         items: current.items.filter((s) => s.id !== slot.id),
       }));
     } catch (err) {
-      setError(err.message);
+      setError(translateError(err, lang));
     }
   }
 
-  const view = page ? groupSlotsByDay(page.items) : { groups: [], hiddenPast: 0 };
+  const view = page ? groupSlotsByDay(page.items, new Date(), lang) : { groups: [], hiddenPast: 0 };
   const canAct = user.role === "Client" || user.role === "Provider";
-  const actionLabel = user.role === "Client" ? "Забронювати" : "Закрити слот";
-  const inputLabel = user.role === "Client" ? "Мета бронювання" : "Причина закриття";
+  const actionLabel = user.role === "Client" ? t.slots.bookAction : t.slots.closeAction;
+  const inputLabel = user.role === "Client" ? t.slots.purposeLabel : t.slots.closureLabel;
 
   return (
     <section>
@@ -143,19 +138,19 @@ export default function SlotSearch({ session }) {
         }}
       >
         <label>
-          Дата
+          {t.filters.date}
           <input type="date" value={filters.date} onChange={(e) => update("date", e.target.value)} />
         </label>
         <label>
-          Від
+          {t.filters.start}
           <input type="time" value={filters.start} onChange={(e) => update("start", e.target.value)} />
         </label>
         <label>
-          До
+          {t.filters.end}
           <input type="time" value={filters.end} onChange={(e) => update("end", e.target.value)} />
         </label>
         <label>
-          Місткість від
+          {t.filters.capacity}
           <input
             type="number"
             min="1"
@@ -165,12 +160,12 @@ export default function SlotSearch({ session }) {
           />
         </label>
         <label>
-          Корпус
+          {t.filters.building}
           <select value={filters.building} onChange={(e) => update("building", e.target.value)}>
-            <option value="">Будь-який</option>
+            <option value="">{t.filters.anyBuilding}</option>
             {BUILDINGS.map((b) => (
-              <option key={b} value={b}>
-                {b}
+              <option key={b.value} value={b.value}>
+                {b[lang] || b.uk}
               </option>
             ))}
           </select>
@@ -181,7 +176,7 @@ export default function SlotSearch({ session }) {
             checked={filters.has_projector}
             onChange={(e) => update("has_projector", e.target.checked)}
           />
-          Проєктор
+          {t.filters.projector}
         </label>
         <label className="check">
           <input
@@ -189,10 +184,10 @@ export default function SlotSearch({ session }) {
             checked={filters.is_shelter}
             onChange={(e) => update("is_shelter", e.target.checked)}
           />
-          Укриття
+          {t.filters.shelter}
         </label>
         <button type="submit" disabled={loading}>
-          {loading ? "Пошук…" : "Знайти"}
+          {loading ? t.filters.searching : t.filters.search}
         </button>
       </form>
 
@@ -206,69 +201,74 @@ export default function SlotSearch({ session }) {
       {page && (
         <div className="card">
           <p className="muted">
-            Знайдено вільних слотів: {page.pagination.total}
-            {view.hiddenPast > 0 && ` · приховано тих, що вже почались: ${view.hiddenPast}`}
+            {t.slots.foundTotal(page.pagination.total)}
+            {view.hiddenPast > 0 && t.slots.hiddenPast(view.hiddenPast)}
           </p>
           {view.groups.length === 0 ? (
-            <p>Немає вільних слотів за цими фільтрами.</p>
+            <p>{t.slots.empty}</p>
           ) : (
             view.groups.map((group) => (
               <div key={group.key} className="day">
                 <h3 className="day-heading">{group.heading}</h3>
                 <ul className="list">
                   {group.slots.map((slot) => {
-                const room = rooms[slot.room_id];
-                return (
-                  <li key={slot.id}>
-                    <div>
-                      <strong className="time">
-                        {formatTime(slot.start_time)}–{formatTime(slot.end_time)}
-                      </strong>
-                      <div className="muted">
-                        {room
-                          ? `${room.name_ua} · ${room.building_ua}, ауд. ${room.room_number} · ${room.capacity} місць` +
-                            `${room.has_projector ? " · проєктор" : ""}${room.is_shelter ? " · укриття" : ""}`
-                          : "Приміщення"}
-                      </div>
-                    </div>
-                    {canAct &&
-                      (active?.slotId === slot.id ? (
-                        <form
-                          className="inline"
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            void confirmAction(slot);
-                          }}
-                        >
-                          <input
-                            aria-label={inputLabel}
-                            placeholder={inputLabel}
-                            value={active.text}
-                            onChange={(e) => setActive({ slotId: slot.id, text: e.target.value })}
-                            required
-                            minLength={user.role === "Client" ? 3 : 1}
-                            maxLength={200}
-                          />
-                          <button type="submit">OK</button>
-                          <button type="button" className="secondary" onClick={() => setActive(null)}>
-                            Скасувати
-                          </button>
-                        </form>
-                      ) : (
-                        <button onClick={() => setActive({ slotId: slot.id, text: "" })}>
-                          {actionLabel}
-                        </button>
-                      ))}
-                  </li>
-                );
+                    const room = rooms[slot.room_id];
+                    return (
+                      <li key={slot.id}>
+                        <div>
+                          <strong className="time">
+                            {formatTime(slot.start_time, lang)}–{formatTime(slot.end_time, lang)}
+                          </strong>
+                          <div className="muted">{formatRoomSummary(room, lang, t.slots)}</div>
+                        </div>
+                        {canAct &&
+                          (active?.slotId === slot.id ? (
+                            <form
+                              className="inline"
+                              onSubmit={(e) => {
+                                e.preventDefault();
+                                void confirmAction(slot);
+                              }}
+                            >
+                              <input
+                                aria-label={inputLabel}
+                                placeholder={inputLabel}
+                                value={active.text}
+                                onChange={(e) =>
+                                  setActive({ slotId: slot.id, text: e.target.value })
+                                }
+                                required
+                                minLength={user.role === "Client" ? 3 : 1}
+                                maxLength={200}
+                              />
+                              <button type="submit">{t.slots.confirmOk}</button>
+                              <button
+                                type="button"
+                                className="secondary"
+                                onClick={() => setActive(null)}
+                              >
+                                {t.slots.cancel}
+                              </button>
+                            </form>
+                          ) : (
+                            <button onClick={() => setActive({ slotId: slot.id, text: "" })}>
+                              {actionLabel}
+                            </button>
+                          ))}
+                      </li>
+                    );
                   })}
                 </ul>
               </div>
             ))
           )}
           {page.pagination.has_more && (
-            <button className="secondary" onClick={() => void search(page.items.length)} disabled={loading}>
-              Показати ще
+            <button
+              className="secondary"
+              onClick={() => void search(page.items.length)}
+              disabled={loading}
+            >
+              {t.slots.loadMore}
             </button>
           )}
         </div>
