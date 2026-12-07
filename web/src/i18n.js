@@ -34,6 +34,7 @@ const ERROR_MESSAGES_EN = {
   ACTIVE_BOOKING_NEEDS_CONFIRMATION:
     "This slot has an active booking and cannot be closed directly.",
   EMAIL_ALREADY_USED: "An account with this email already exists.",
+  INVALID_CURRENT_PASSWORD: "Current password is incorrect.",
   SERVICE_UNAVAILABLE: "Service is temporarily unavailable. Please try again in a few seconds.",
   INTERNAL_ERROR: "Internal server error. Please try again later.",
 };
@@ -90,14 +91,17 @@ const DICT = {
     Client: tabList([
       ["slots", "Пошук і бронювання", "Search & Book"],
       ["bookings", "Мої бронювання", "My Bookings"],
+      ["account", "Мій акаунт", "My Account"],
     ]),
     Provider: tabList([
       ["bookings", "Заявки на мої приміщення", "Room Requests"],
       ["slots", "Слоти", "Time Slots"],
+      ["account", "Мій акаунт", "My Account"],
     ]),
     Admin: tabList([
       ["bookings", "Усі бронювання", "All Bookings"],
       ["slots", "Слоти", "Time Slots"],
+      ["account", "Мій акаунт", "My Account"],
     ]),
   },
   roles: {
@@ -168,6 +172,31 @@ const DICT = {
     statusChanged: fmt("Статус змінено: {0}.", "Status updated: {0}."),
     loadMore: ["Показати ще", "Load more"],
   },
+  account: {
+    profileTitle: ["Профіль", "Profile"],
+    email: ["Email", "Email"],
+    role: ["Роль", "Role"],
+    readOnlyHint: [
+      "Email і роль змінити не можна.",
+      "Email and role cannot be changed.",
+    ],
+    fullName: ["Ім'я та прізвище", "Full name"],
+    notifications: [
+      "Надсилати нагадування про бронювання",
+      "Send booking reminders",
+    ],
+    save: ["Зберегти", "Save"],
+    saving: ["Збереження…", "Saving…"],
+    saved: ["Профіль збережено.", "Profile saved."],
+    passwordTitle: ["Зміна пароля", "Change password"],
+    currentPassword: ["Поточний пароль", "Current password"],
+    newPassword: ["Новий пароль", "New password"],
+    confirmPassword: ["Повторіть новий пароль", "Repeat new password"],
+    mismatch: ["Нові паролі не збігаються.", "New passwords do not match."],
+    changePassword: ["Змінити пароль", "Change password"],
+    changingPassword: ["Зміна…", "Changing…"],
+    passwordChanged: ["Пароль змінено.", "Password changed."],
+  },
   networkError: [
     "Не вдалося з'єднатися з сервером. Спробуйте ще раз.",
     "Unable to reach the server. Please try again.",
@@ -233,6 +262,13 @@ export function translateError(err, lang = "uk", { isLogin = false } = {}) {
     }
   }
   return err?.message || t.networkError;
+}
+
+/** Як translateError, але українською додає деталі сервера (яке поле й що з ним не так). */
+export function translateErrorWithDetails(err, lang = "uk") {
+  const details =
+    lang !== "en" && err?.details?.length ? " " + err.details.map((d) => d.issue).join("; ") : "";
+  return translateError(err, lang) + details;
 }
 
 {/*Використання ШІ: в локалізації допомогала ШІ Gemini. Код перевірено учасником команди.*/}

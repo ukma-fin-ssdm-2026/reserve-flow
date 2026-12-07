@@ -49,6 +49,14 @@ export const api = {
       method: "POST",
       body: { email, full_name: fullName, password, role },
     }),
+  getMe: (token) => request("/auth/me", { token }),
+  updateMe: (token, fields) => request("/auth/me", { token, method: "PATCH", body: fields }),
+  changePassword: (token, currentPassword, newPassword) =>
+    request("/auth/me/password", {
+      token,
+      method: "POST",
+      body: { current_password: currentPassword, new_password: newPassword },
+    }),
   searchSlots: (token, filters) => request("/slots", { token, query: filters }),
   getRoom: (token, roomId) => request(`/rooms/${roomId}`, { token }),
   createBooking: (token, slotId, purpose) =>

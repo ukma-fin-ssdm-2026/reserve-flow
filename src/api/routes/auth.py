@@ -1,11 +1,13 @@
-"""Автентифікація: реєстрація і видача JWT за email і паролем (ADR-003, L5-12, FR-001).
+"""Автентифікація і власний акаунт (ADR-003, L5-12, FR-001, FR-017).
 
-Єдині кінцеві точки, доступні без токена (default deny, Лекція 5).
+/register і /token — єдині кінцеві точки, доступні без токена (default deny, Лекція 5).
+/me — профіль поточного користувача: перегляд, зміна імені й сповіщень, зміна пароля.
 """
 
 from typing import Annotated
+from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlmodel import Session, func, select
 
 from config import API_PREFIX
@@ -14,15 +16,22 @@ from deps import CurrentUser, to_user_out
 from errors import AppError, ErrorCode, ErrorDetail, error_responses
 from models import Role as UserRole
 from models import User
-from schemas.auth import RegisterRequest, TokenOut, TokenRequest, UserOut
+from schemas.auth import (
+    PasswordChange,
+    ProfileUpdate,
+    RegisterRequest,
+    TokenOut,
+    TokenRequest,
+    UserOut,
+)
 from security import (
     access_token_ttl,
     create_access_token,
     verify_dummy_password,
     verify_password,
 )
-from services.exceptions import EmailAlreadyUsed, WeakPassword
-from services.users import register_user
+from services.exceptions import EmailAlreadyUsed, InvalidCurrentPassword, WeakPassword
+from services.users import change_password, register_user, update_profile
 
 router = APIRouter(prefix=f"{API_PREFIX}/auth", tags=["auth"])
 
@@ -35,6 +44,18 @@ _PASSWORD_ISSUES = {
     "no_letter": "Пароль має містити хоча б одну літеру",
     "too_long": "Пароль задовгий: не більше 72 байтів у UTF-8",
 }
+
+
+def _weak_password_error(exc: WeakPassword, field: str) -> AppError:
+    return AppError(
+        422,
+        ErrorCode.VALIDATION_ERROR,
+        "Пароль недостатньо надійний",
+        details=[
+            ErrorDetail(field=field, issue=_PASSWORD_ISSUES.get(code, code))
+            for code in exc.problems
+        ],
+    )
 
 
 def _token_for(user: User) -> TokenOut:
@@ -74,15 +95,7 @@ def register(
             role=UserRole(data.role.value),
         )
     except WeakPassword as exc:
-        raise AppError(
-            422,
-            ErrorCode.VALIDATION_ERROR,
-            "Пароль недостатньо надійний",
-            details=[
-                ErrorDetail(field="password", issue=_PASSWORD_ISSUES.get(code, code))
-                for code in exc.problems
-            ],
-        ) from None
+        raise _weak_password_error(exc, "password") from None
     except EmailAlreadyUsed:
         raise AppError(
             status.HTTP_409_CONFLICT,
@@ -140,3 +153,64 @@ def issue_token(
 )
 async def read_me(current_user: CurrentUser) -> UserOut:
     return current_user
+
+
+@router.patch(
+    "/me",
+    response_model=UserOut,
+    summary="Змінити свій профіль",
+    description=(
+        "Змінює ім'я (`full_name`) та / або налаштування нагадувань "
+        "(`notifications_enabled`, FR-014) поточного користувача. Передайте лише поля, "
+        "які треба змінити; хоча б одне обов'язкове.\n\n"
+        "Email і роль змінити не можна. Некоректні дані → `422 VALIDATION_ERROR`."
+    ),
+    responses=error_responses(401, 422),
+)
+def patch_me(
+    data: ProfileUpdate,
+    current_user: CurrentUser,
+    session: Annotated[Session, Depends(get_session)],
+) -> UserOut:
+    user = update_profile(
+        session,
+        UUID(current_user.id),
+        full_name=data.full_name,
+        notifications_enabled=data.notifications_enabled,
+    )
+    return to_user_out(user)
+
+
+@router.post(
+    "/me/password",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Змінити пароль",
+    description=(
+        "Змінює пароль поточного користувача після перевірки поточного пароля.\n\n"
+        "Невірний поточний пароль → `400 INVALID_CURRENT_PASSWORD`; "
+        "новий пароль не відповідає правилам → `422 VALIDATION_ERROR`.\n\n"
+        "Уже видані токени діють до кінця строку (`ACCESS_TOKEN_EXPIRE_MINUTES`)."
+    ),
+    responses=error_responses(400, 401, 422),
+)
+def post_my_password(
+    data: PasswordChange,
+    current_user: CurrentUser,
+    session: Annotated[Session, Depends(get_session)],
+) -> Response:
+    try:
+        change_password(
+            session,
+            UUID(current_user.id),
+            current_password=data.current_password,
+            new_password=data.new_password,
+        )
+    except InvalidCurrentPassword:
+        raise AppError(
+            status.HTTP_400_BAD_REQUEST,
+            ErrorCode.INVALID_CURRENT_PASSWORD,
+            "Поточний пароль невірний",
+        ) from None
+    except WeakPassword as exc:
+        raise _weak_password_error(exc, "new_password") from None
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

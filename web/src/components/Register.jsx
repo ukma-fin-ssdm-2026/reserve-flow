@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api } from "../api.js";
-import { getMessages, translateError } from "../i18n.js";
+import { getMessages, translateErrorWithDetails } from "../i18n.js";
 import LangSwitch from "./LangSwitch.jsx";
 
 /** Ті самі правила, що й security.validate_password_strength на сервері. */
@@ -41,10 +41,7 @@ export default function Register({ onLogin, onShowLogin, lang = "uk", onLangChan
       });
       onLogin(session);
     } catch (err) {
-      // Українською показуємо деталі сервера (напр., що саме не так з полем)
-      const details =
-        lang !== "en" && err?.details?.length ? " " + err.details.map((d) => d.issue).join("; ") : "";
-      setError(translateError(err, lang) + details);
+      setError(translateErrorWithDetails(err, lang));
     } finally {
       setLoading(false);
     }

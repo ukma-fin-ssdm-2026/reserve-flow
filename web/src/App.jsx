@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import Login from "./components/Login.jsx";
 import Register from "./components/Register.jsx";
+import Account from "./components/Account.jsx";
 import SlotSearch from "./components/SlotSearch.jsx";
 import BookingList from "./components/BookingList.jsx";
 import LangSwitch from "./components/LangSwitch.jsx";
@@ -41,6 +42,19 @@ export default function App() {
     }
     setSession(next);
     setTab(null);
+  }
+
+  /** Після зміни профілю оновлюємо ім'я в шапці й збережену сесію. */
+  function handleUserUpdate(user) {
+    setSession((prev) => {
+      const next = { ...prev, user };
+      try {
+        sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // приватний режим — працюємо без збереження
+      }
+      return next;
+    });
   }
 
   function handleLogout() {
@@ -110,6 +124,8 @@ export default function App() {
       <main className="container">
         {current === "slots" ? (
           <SlotSearch session={session} lang={lang} />
+        ) : current === "account" ? (
+          <Account session={session} lang={lang} onUserUpdate={handleUserUpdate} />
         ) : (
           <BookingList session={session} lang={lang} />
         )}

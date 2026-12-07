@@ -22,3 +22,7 @@ class WeakPassword(Exception):
     def __init__(self, problems: list[str]) -> None:
         super().__init__(", ".join(problems))
         self.problems = problems
+
+
+class InvalidCurrentPassword(Exception):
+    """Під час зміни пароля введено невірний поточний пароль (-> 400 INVALID_CURRENT_PASSWORD)."""
