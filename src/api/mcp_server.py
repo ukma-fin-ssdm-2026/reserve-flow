@@ -63,6 +63,7 @@ TOOL_NAMES = {
     "get_bookings_api_v1_bookings_get": "list_bookings",
     "get_booking_api_v1_bookings__booking_id__get": "get_booking",
     "update_booking_api_v1_bookings__booking_id__patch": "change_booking_status",
+    "list_audit_logs_api_v1_admin_audit_logs_get": "list_audit_logs",
 }
 
 mcp = FastMCP.from_fastapi(

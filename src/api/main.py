@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from config_check import ConfigError, validate_config
 from config import API_DESCRIPTION, API_TITLE, API_VERSION, CORS_ORIGINS
 from errors import register_error_handlers
+from routes.admin import router as admin_router
 from routes.auth import router as auth_router
 from routes.bookings import router as bookings_router
 from routes.health import router as health_router
@@ -74,6 +75,7 @@ OPENAPI_TAGS = [
     {"name": "slots", "description": "Пошук вільних слотів і керування їхньою доступністю"},
     {"name": "rooms", "description": "Приміщення"},
     {"name": "bookings", "description": "Бронювання слотів"},
+    {"name": "admin", "description": "Адміністрування та системний журнал аудиту (FR-013)"},
 ]
 
 app = FastAPI(
@@ -146,6 +148,7 @@ app.include_router(auth_router)  # L4-05
 app.include_router(bookings_router)
 app.include_router(slots_router)  # L4-07
 app.include_router(rooms_router)  # L4-07
+app.include_router(admin_router)  # FR-013, US-002
 
 
 if __name__ == "__main__":
