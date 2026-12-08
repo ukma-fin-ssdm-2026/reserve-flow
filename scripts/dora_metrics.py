@@ -17,6 +17,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+DEFAULT_REPO = "ukma-fin-ssdm-2026/reserve-flow"
 ENDPOINT_PATTERN = re.compile(
     r"^repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+" r"(?:/[A-Za-z0-9_.-]+)*(?:\?[A-Za-z0-9_.=&%-]+)?$"
 )
@@ -28,7 +29,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--until", required=True, help="Кінцева дата YYYY-MM-DD (включно)")
     parser.add_argument(
         "--repo",
-        help="owner/repository; за замовчуванням визначається через `gh repo view`",
+        default=DEFAULT_REPO,
+        help=f"owner/repository (типово {DEFAULT_REPO})",
     )
     parser.add_argument(
         "--output",
@@ -188,26 +190,13 @@ def main() -> int:
         print("--until не може бути раніше за --since", file=sys.stderr)
         return 2
 
-    repo = args.repo or "ukma-fin-ssdm-2026/reserve-flow"
+    repo = args.repo
 
     if not re.fullmatch(
         r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}",
         repo,
     ):
         print("Некоректний формат репозиторію owner/repository", file=sys.stderr)
-        return 2
-
-    if not repo:
-        result = subprocess.run(
-            ["gh", "repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"],
-            check=True,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-        )
-        repo = result.stdout.strip()
-    if "/" not in repo:
-        print("Репозиторій має бути у форматі owner/repository", file=sys.stderr)
         return 2
 
     start_utc = datetime.combine(since, time.min, tzinfo=timezone.utc)
