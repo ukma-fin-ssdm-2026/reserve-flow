@@ -5,8 +5,9 @@ from uuid import UUID
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, func, select
 
-from models import ActorType, AuditAction, AuditLog, EntityType, Role, User
+from models import ActorType, AuditAction, AuditLog, EntityType, Role, User, UserNotification
 from security import hash_password, validate_password_strength, verify_password
+from services.bookings import reject_pending_bookings_of_provider
 from services.exceptions import (
     CannotBlockAdmin,
     EmailAlreadyUsed,
@@ -145,8 +146,13 @@ def set_user_blocked(
     is_blocked: bool,
     admin_id: UUID,
     reason: str | None = None,
-) -> User:
-    """Блокує або розблоковує обліковий запис користувача й записує AuditLog (US-008, FR-012)."""
+) -> tuple[User, list[UserNotification]]:
+    """Блокує або розблоковує обліковий запис користувача й записує AuditLog (US-008, FR-012).
+
+    Блокування постачальника заморожує його приміщення (див. `services.rooms.provider_not_blocked`)
+    і в тій самій транзакції відхиляє бронювання `Pending` у них. Повертає користувача та
+    сповіщення відхиленим клієнтам — для email після commit.
+    """
     user = session.get(User, user_id)
     if user is None:
         raise UserNotFound(str(user_id))
@@ -154,7 +160,10 @@ def set_user_blocked(
         raise CannotBlockAdmin(str(user_id))
 
     action = AuditAction.USER_BLOCKED if is_blocked else AuditAction.USER_UNBLOCKED
+    rejected: list[UserNotification] = []
     try:
+        if is_blocked and not user.is_blocked and user.role == Role.PROVIDER:
+            rejected = reject_pending_bookings_of_provider(session, user.id, admin_id)
         user.is_blocked = is_blocked
         session.add(user)
         session.add(
@@ -172,7 +181,7 @@ def set_user_blocked(
         session.rollback()
         raise
     session.refresh(user)
-    return user
+    return user, rejected
 
 
 # Використання ШІ: код написано за допомогою ШІ Claude.

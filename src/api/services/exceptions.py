@@ -50,3 +50,8 @@ class UserNotFound(Exception):
 
 class CannotBlockAdmin(Exception):
     """Спроба заблокувати власний акаунт або іншого адміністратора (-> 403 FORBIDDEN)."""
+
+
+class InvalidRoomProvider(Exception):
+    """Новим відповідальним за приміщення можна призначити лише незаблокованого постачальника
+    (-> 422 VALIDATION_ERROR)."""

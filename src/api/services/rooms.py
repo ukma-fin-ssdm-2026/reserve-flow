@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime, time, timedelta, timezone
 from uuid import UUID
 
-from sqlmodel import Session, func, select, update
+from sqlmodel import Session, col, func, select, update
 
 from mocks import KYIV
 from models import (
@@ -16,6 +16,7 @@ from models import (
     BuildingUA,
     EntityType,
     ModerationStatus,
+    Role,
     Room,
     TimeSlot,
     User,
@@ -23,6 +24,7 @@ from models import (
 from schemas.rooms import RoomCreate, RoomOut, RoomUpdate
 from services.exceptions import (
     InvalidRoomModerationTransition,
+    InvalidRoomProvider,
     NotRoomOwner,
     RoomAlreadyExists,
     RoomNotFound,
@@ -40,6 +42,23 @@ _NAUKMA_PAIRS = (
 )
 _ROOM_SLOT_NAMESPACE = uuid.UUID("d3000000-0000-4000-8000-000000000000")
 _AUDITORIUM_PREFIX = re.compile(r"^Аудиторія\s+", re.IGNORECASE)
+
+
+def provider_not_blocked():
+    """SQL-умова «постачальник приміщення не заблокований».
+
+    Приміщення заблокованого постачальника заморожені (FR-012): їх немає в пошуку для клієнта
+    й не можна бронювати, доки адміністратор не призначить іншого постачальника або не
+    розблокує цього. Стан не зберігається окремо, а випливає з `User.is_blocked`.
+    """
+    blocked_ids = select(User.id).where(col(User.is_blocked).is_(True))
+    return col(Room.provider_id).not_in(blocked_ids)
+
+
+def is_provider_blocked(session: Session, room: Room) -> bool:
+    """Чи заблоковано постачальника цього приміщення (приміщення заморожене)."""
+    provider = session.get(User, room.provider_id)
+    return provider is not None and provider.is_blocked
 
 
 def lock_slot(session: Session, slot_id: UUID) -> TimeSlot:
@@ -269,16 +288,66 @@ def moderate_room(
     return room
 
 
+def reassign_room_provider(
+    session: Session,
+    room_id: UUID,
+    provider_id: UUID,
+    admin_id: UUID,
+) -> Room:
+    """Призначає приміщенню іншого відповідального постачальника (FR-012).
+
+    Так адміністратор розморожує приміщення заблокованого постачальника. Новим відповідальним
+    може бути лише незаблокований користувач із роллю `Provider`. Призначення того самого
+    постачальника нічого не змінює й не пише в журнал аудиту.
+    """
+    room = session.get(Room, room_id)
+    if room is None:
+        raise RoomNotFound(str(room_id))
+
+    new_provider = session.get(User, provider_id)
+    if new_provider is None or new_provider.role != Role.PROVIDER or new_provider.is_blocked:
+        raise InvalidRoomProvider(str(provider_id))
+    if room.provider_id == new_provider.id:
+        return room
+
+    old_provider = session.get(User, room.provider_id)
+    old_email = old_provider.email if old_provider is not None else str(room.provider_id)
+    try:
+        room.provider_id = new_provider.id
+        session.add(room)
+        session.add(
+            AuditLog(
+                actor_type=ActorType.USER,
+                user_id=admin_id,
+                action=AuditAction.ROOM_PROVIDER_CHANGED,
+                entity_type=EntityType.ROOM,
+                entity_id=room.id,
+                details=f"{old_email} → {new_provider.email}",
+            )
+        )
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+    session.refresh(room)
+    return room
+
+
 def load_rooms_context(
     session: Session,
     rooms: list[Room],
-) -> tuple[dict[UUID, str], dict[UUID, str]]:
-    """Пакетно підвантажує email постачальників і причину останнього рішення модерації."""
+) -> tuple[dict[UUID, str], dict[UUID, str], set[UUID]]:
+    """Пакетно підвантажує email постачальників, причину останнього рішення модерації
+    і множину заблокованих постачальників (їхні приміщення заморожені)."""
     if not rooms:
-        return {}, {}
+        return {}, {}, set()
 
     provider_ids = {r.provider_id for r in rooms}
-    emails = dict(session.exec(select(User.id, User.email).where(User.id.in_(provider_ids))).all())
+    providers = session.exec(
+        select(User.id, User.email, User.is_blocked).where(col(User.id).in_(provider_ids))
+    ).all()
+    emails = {user_id: email for user_id, email, _ in providers}
+    blocked = {user_id for user_id, _, is_blocked in providers if is_blocked}
 
     room_ids = {r.id for r in rooms}
     logs = session.exec(
@@ -294,13 +363,14 @@ def load_rooms_context(
     for entry in logs:
         if entry.entity_id not in reasons and entry.details:
             reasons[entry.entity_id] = entry.details
-    return emails, reasons
+    return emails, reasons, blocked
 
 
 def room_to_out(
     room: Room,
     emails: dict[UUID, str] | None = None,
     reasons: dict[UUID, str] | None = None,
+    blocked_providers: set[UUID] | None = None,
 ) -> RoomOut:
     reason = None
     if reasons and room.moderation_status == ModerationStatus.REJECTED:
@@ -320,6 +390,7 @@ def room_to_out(
         moderation_status=room.moderation_status.value,
         approved_by=room.approved_by,
         decision_reason=reason,
+        provider_blocked=bool(blocked_providers) and room.provider_id in blocked_providers,
     )
 
 

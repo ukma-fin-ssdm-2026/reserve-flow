@@ -75,6 +75,12 @@ export const api = {
         ? { moderation_status: moderationStatus, reason }
         : { moderation_status: moderationStatus },
     }),
+  reassignRoomProvider: (token, roomId, providerId) =>
+    request(`/admin/rooms/${roomId}/provider`, {
+      token,
+      method: "PATCH",
+      body: { provider_id: providerId },
+    }),
   createBooking: (token, slotId, purpose) =>
     request("/bookings", { token, method: "POST", body: { slot_id: slotId, purpose } }),
   listBookings: (token, query) => request("/bookings", { token, query }),

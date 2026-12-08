@@ -124,7 +124,13 @@ export default function AdminUsers({ session, lang = "uk" }) {
         items: prev.items.map((u) => (u.id === updated.id ? updated : u)),
       }));
       setConfirming(null);
-      setNotice(isBlocked ? t.users.blockedNotice : t.users.unblockedNotice);
+      if (!isBlocked) {
+        setNotice(t.users.unblockedNotice);
+      } else {
+        setNotice(
+          updated.role === "Provider" ? t.users.blockedProviderNotice : t.users.blockedNotice
+        );
+      }
     } catch (err) {
       setError(translateErrorWithDetails(err, lang));
     }

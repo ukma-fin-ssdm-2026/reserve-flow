@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from uuid import UUID
 
 from sqlalchemy.exc import IntegrityError
-from sqlmodel import Session, col, select
+from sqlmodel import Session, col, delete, select
 
 from errors import AppError, ErrorCode
 from models import (
@@ -17,18 +17,23 @@ from models import (
     EntityType,
     ModerationStatus,
     Notification,
+    NotificationStatus,
     Room,
     TimeSlot,
     User,
+    UserNotification,
 )
 from services.exceptions import SlotNotFound, SlotUnavailable
-from services.notifications import compute_reminder_time
-from services.rooms import lock_slot
+from services.notifications import build_booking_decision_notification, compute_reminder_time
+from services.rooms import is_provider_blocked, lock_slot
 from services.validators import slots_overlap
 
 logger = logging.getLogger(__name__)
 
 ACTIVE_STATUSES = (BookingStatus.PENDING, BookingStatus.CONFIRMED)
+
+# Причину бачить клієнт, тож причина блокування самого постачальника сюди не потрапляє.
+PROVIDER_BLOCKED_REASON = "Постачальника приміщення заблоковано адміністратором"
 
 
 def _as_utc(dt: datetime) -> datetime:
@@ -69,6 +74,9 @@ def create_booking(
 
         room = session.get(Room, slot.room_id)
         if room is None or room.moderation_status != ModerationStatus.APPROVED:
+            raise SlotUnavailable(str(slot_id))
+        # Приміщення заблокованого постачальника заморожене: нових бронювань немає (FR-012).
+        if is_provider_blocked(session, room):
             raise SlotUnavailable(str(slot_id))
 
         # Не дозволяємо бронювати слот, який уже почався або починається зараз.
@@ -161,3 +169,55 @@ def create_booking(
 
     session.refresh(booking)
     return booking
+
+
+def reject_pending_bookings_of_provider(
+    session: Session, provider_id: UUID, admin_id: UUID
+) -> list[UserNotification]:
+    """Відхиляє всі бронювання `Pending` у приміщеннях постачальника, якого блокують (FR-012).
+
+    Підтверджені бронювання залишаються чинними: приміщення фізично існує. Для кожного
+    відхиленого бронювання — запис аудиту `BookingRejected` від імені адміністратора,
+    внутрішнє сповіщення клієнту (якщо він їх не вимкнув) і видалення запланованих нагадувань.
+    Не робить commit: викликається всередині транзакції блокування. Повертає створені
+    сповіщення, щоб після commit надіслати клієнтам email.
+    """
+    pending = session.exec(
+        select(Booking)
+        .join(TimeSlot, TimeSlot.id == Booking.slot_id)
+        .join(Room, Room.id == TimeSlot.room_id)
+        .where(Room.provider_id == provider_id, Booking.status == BookingStatus.PENDING)
+        # Паралельне підтвердження постачальником чекає на блокування рядка й отримує 409.
+        .with_for_update(of=Booking)
+    ).all()
+
+    notifications: list[UserNotification] = []
+    for booking in pending:
+        notification = build_booking_decision_notification(
+            session, booking, BookingStatus.REJECTED, PROVIDER_BLOCKED_REASON
+        )
+        booking.status = BookingStatus.REJECTED
+        booking.rejection_reason = PROVIDER_BLOCKED_REASON
+        session.add(booking)
+        session.add(
+            AuditLog(
+                actor_type=ActorType.USER,
+                user_id=admin_id,
+                action=AuditAction.BOOKING_REJECTED,
+                entity_type=EntityType.BOOKING,
+                entity_id=booking.id,
+                details=PROVIDER_BLOCKED_REASON,
+            )
+        )
+        if notification is not None:
+            session.add(notification)
+            notifications.append(notification)
+
+    if pending:
+        session.exec(
+            delete(Notification).where(
+                col(Notification.booking_id).in_([b.id for b in pending]),
+                Notification.status == NotificationStatus.PENDING,
+            )
+        )
+    return notifications

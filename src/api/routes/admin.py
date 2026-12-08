@@ -11,20 +11,34 @@ from sqlmodel import Session, func, select
 from config import API_PREFIX
 from db import get_session
 from deps import CurrentUser, require_role
-from errors import AppError, ErrorCode, error_responses
-from models import AuditAction, AuditLog, EntityType, ModerationStatus, Room, User
+from errors import AppError, ErrorCode, ErrorDetail, error_responses
+from models import (
+    AuditAction,
+    AuditLog,
+    EntityType,
+    ModerationStatus,
+    Room,
+    User,
+    UserNotification,
+)
 from schemas.audit import AuditLogOut
 from schemas.auth import AdminUserOut, Role, UserBlockUpdate
 from schemas.common import Page, PaginationParams, page_of, pagination_params
-from schemas.rooms import ModerationStatusEnum, RoomModerationIn, RoomOut
+from schemas.rooms import ModerationStatusEnum, RoomModerationIn, RoomOut, RoomProviderUpdate
 from services.exceptions import (
     CannotBlockAdmin,
     InvalidRoomModerationTransition,
+    InvalidRoomProvider,
     RoomNotFound,
     UserNotFound,
 )
 from services.email import notify_user_by_email
-from services.rooms import load_rooms_context, moderate_room, room_to_out
+from services.rooms import (
+    load_rooms_context,
+    moderate_room,
+    reassign_room_provider,
+    room_to_out,
+)
 from services.users import set_user_blocked
 
 # Доступ виключно для адміністратора (FR-002, SEC-001): без токена -> 401, інша роль -> 403.
@@ -140,8 +154,8 @@ def list_admin_rooms(
             .limit(params.limit)
         ).all()
     )
-    emails, reasons = load_rooms_context(session, rows)
-    return page_of([room_to_out(r, emails, reasons) for r in rows], params, total)
+    emails, reasons, blocked = load_rooms_context(session, rows)
+    return page_of([room_to_out(r, emails, reasons, blocked) for r in rows], params, total)
 
 
 @router.patch(
@@ -183,8 +197,57 @@ def moderate_room_request(
             "Модерувати можна лише приміщення зі статусом Pending",
         ) from None
 
-    emails, reasons = load_rooms_context(session, [room])
-    return room_to_out(room, emails, reasons)
+    emails, reasons, blocked = load_rooms_context(session, [room])
+    return room_to_out(room, emails, reasons, blocked)
+
+
+@router.patch(
+    "/rooms/{room_id}/provider",
+    response_model=RoomOut,
+    summary="Призначити приміщенню іншого постачальника",
+    description=(
+        "Змінює відповідального постачальника приміщення (FR-012). Так адміністратор "
+        "розморожує приміщення заблокованого постачальника: після призначення воно знову "
+        "з'являється в пошуку й приймає бронювання (якщо погоджене). Наявні бронювання й "
+        "слоти переходять разом із приміщенням.\n\n"
+        "Новим постачальником може бути лише незаблокований користувач із роллю `Provider`, "
+        "інакше `422`. Призначення поточного постачальника нічого не змінює. Зміна "
+        "записується в журнал аудиту (`RoomProviderChanged`)."
+    ),
+    responses=error_responses(401, 403, 404, 422, 503),
+)
+def reassign_room_provider_request(
+    room_id: Annotated[UUID, Path(description="ID приміщення")],
+    payload: RoomProviderUpdate,
+    current_user: CurrentUser,
+    session: Annotated[Session, Depends(get_session)],
+) -> RoomOut:
+    try:
+        room = reassign_room_provider(
+            session,
+            room_id=room_id,
+            provider_id=payload.provider_id,
+            admin_id=UUID(str(current_user.id)),
+        )
+    except RoomNotFound:
+        raise AppError(
+            status.HTTP_404_NOT_FOUND, ErrorCode.NOT_FOUND, "Кімнату не знайдено"
+        ) from None
+    except InvalidRoomProvider:
+        raise AppError(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            ErrorCode.VALIDATION_ERROR,
+            "Новим відповідальним може бути лише незаблокований постачальник",
+            details=[
+                ErrorDetail(
+                    field="provider_id",
+                    issue="Користувача не знайдено, він не постачальник або заблокований",
+                )
+            ],
+        ) from None
+
+    emails, reasons, blocked = load_rooms_context(session, [room])
+    return room_to_out(room, emails, reasons, blocked)
 
 
 def _user_to_admin_out(user: User) -> AdminUserOut:
@@ -236,7 +299,12 @@ def list_admin_users(
         "Змінює прапорець `is_blocked` облікового запису користувача (US-008, FR-012, D-03). "
         "Заблокований користувач миттєво втрачає доступ за наявним токеном (`401`) і не може "
         "увійти знову (`403`).\n\n"
-        "Спроба заблокувати власний акаунт або іншого адміністратора → `403 FORBIDDEN`."
+        "Спроба заблокувати власний акаунт або іншого адміністратора → `403 FORBIDDEN`.\n\n"
+        "Блокування постачальника заморожує його приміщення: вони зникають із пошуку й не "
+        "приймають нових бронювань, доки адміністратор не призначить іншого постачальника "
+        "(`PATCH /admin/rooms/{room_id}/provider`) або не розблокує цього. Бронювання `Pending` "
+        "у цих приміщеннях автоматично відхиляються, клієнти отримують сповіщення; "
+        "`Confirmed` залишаються чинними (FR-012)."
     ),
     responses=error_responses(401, 403, 404, 422, 503),
 )
@@ -247,7 +315,7 @@ def update_admin_user_block(
     session: Annotated[Session, Depends(get_session)],
 ) -> AdminUserOut:
     try:
-        user = set_user_blocked(
+        user, rejected = set_user_blocked(
             session,
             user_id,
             is_blocked=payload.is_blocked,
@@ -289,7 +357,27 @@ def update_admin_user_block(
         body=body,
         entity_id=user.id,
     )
+    _email_rejected_clients(session, rejected)
     return _user_to_admin_out(user)
+
+
+def _email_rejected_clients(session: Session, notifications: list[UserNotification]) -> None:
+    """Надсилає клієнтам email про бронювання, відхилені через блокування постачальника."""
+    if not notifications:
+        return
+    user_ids = {n.user_id for n in notifications}
+    emails = dict(session.exec(select(User.id, User.email).where(User.id.in_(user_ids))).all())
+    for notification in notifications:
+        to_email = emails.get(notification.user_id)
+        if to_email is None:
+            continue
+        notify_user_by_email(
+            session,
+            to_email=to_email,
+            subject="Reserve Flow: бронювання відхилено",
+            body=f"{notification.message_ua}\n\n{notification.message_en}",
+            entity_id=notification.id,
+        )
 
 
 # Використання ШІ: роутер підготовлено за допомогою ШІ Gemini;
