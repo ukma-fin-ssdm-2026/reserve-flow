@@ -6,7 +6,9 @@
   зі сповіщенням клієнту, `Confirmed` залишаються чинними; розблокування розморожує;
 - TC-035: адміністратор призначає приміщенню іншого постачальника — приміщення
   розморожується, новий постачальник керує його бронюваннями; лише незаблокований
-  `Provider` може бути новим відповідальним.
+  `Provider` може бути новим відповідальним;
+- TC-036: роль постачальника, який ще відповідає за приміщення, не змінюється
+  (409 PROVIDER_HAS_ROOMS), доки адміністратор не призначить їх іншому постачальнику.
 """
 
 from datetime import datetime, timedelta, timezone
@@ -26,8 +28,10 @@ from mocks import (
     USER_CLIENT_ID,
     USER_PROVIDER_ID,
 )
-from models import AuditAction, AuditLog, Notification, User
+from models import AuditAction, AuditLog, Notification, Role, User
+from security import create_access_token
 from services.bookings import PROVIDER_BLOCKED_REASON
+from services.users import NO_LOGIN_HASH
 
 pytestmark = pytest.mark.req("FR-012", "US-008", "FR-003", "FR-005", "FR-013")
 
@@ -72,19 +76,20 @@ def _book(client, slot_id: str, headers=CLIENT):
     )
 
 
-def _register_provider(client, email: str = "new.provider@ukma.edu.ua") -> tuple[str, dict]:
-    r = client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": email,
-            "full_name": "Новий Постачальник",
-            "password": "Provider123",  # pragma: allowlist secret
-            "role": "Provider",
-        },
-    )
-    assert r.status_code == 201, r.text
-    body = r.json()
-    return body["user"]["id"], {"Authorization": f"Bearer {body['access_token']}"}
+def _create_provider(db_engine, email: str = "new.provider@ukma.edu.ua") -> tuple[str, dict]:
+    """Постачальник без пароля (як після входу через Microsoft і призначення ролі адміном)."""
+    with Session(db_engine) as session:
+        user = User(
+            email=email,
+            full_name="Новий Постачальник",
+            password_hash=NO_LOGIN_HASH,
+            role=Role.PROVIDER,
+        )
+        session.add(user)
+        session.commit()
+        user_id = str(user.id)
+    token = create_access_token(user_id, Role.PROVIDER.value, NO_LOGIN_HASH)
+    return user_id, {"Authorization": f"Bearer {token}"}
 
 
 # --- TC-034: блокування постачальника заморожує приміщення ------------------------------
@@ -206,7 +211,7 @@ def test_rejected_client_with_notifications_off_gets_no_message(client, db_engin
 
 
 def test_admin_reassigns_frozen_room_to_another_provider(client, db_engine):
-    new_provider_id, new_provider = _register_provider(client)
+    new_provider_id, new_provider = _create_provider(db_engine)
     _block(client, USER_PROVIDER_ID)
 
     r = client.patch(
@@ -268,8 +273,8 @@ def test_reassigning_current_provider_changes_nothing(client, db_engine):
     "target",
     ["client", "admin", "blocked_provider", "missing"],
 )
-def test_new_provider_must_be_active_provider(client, target):
-    blocked_id, _ = _register_provider(client, "blocked.provider@ukma.edu.ua")
+def test_new_provider_must_be_active_provider(client, db_engine, target):
+    blocked_id, _ = _create_provider(db_engine, "blocked.provider@ukma.edu.ua")
     _block(client, blocked_id)
     provider_id = {
         "client": USER_CLIENT_ID,
@@ -312,3 +317,61 @@ def test_only_admin_can_reassign_room_provider(client, headers, expected):
         json={"provider_id": USER_PROVIDER_ID},
     )
     assert r.status_code == expected
+
+
+# --- TC-036: зміна ролі постачальника з приміщеннями ------------------------------------
+
+
+@pytest.mark.parametrize("new_role", ["Client", "Admin"])
+def test_role_change_refused_while_provider_has_rooms(client, db_engine, new_role):
+    r = client.patch(
+        f"/api/v1/admin/users/{USER_PROVIDER_ID}/role", headers=ADMIN, json={"role": new_role}
+    )
+
+    assert r.status_code == 409
+    error = r.json()["error"]
+    assert error["code"] == "PROVIDER_HAS_ROOMS"
+    assert "(2)" in error["message"]
+    with Session(db_engine) as session:
+        assert session.get(User, UUID(USER_PROVIDER_ID)).role == Role.PROVIDER
+        assert (
+            session.exec(
+                select(AuditLog).where(AuditLog.action == AuditAction.USER_ROLE_CHANGED)
+            ).first()
+            is None
+        )
+    # Старий токен постачальника далі дійсний: роль не змінилась
+    assert client.get("/api/v1/auth/me", headers=PROVIDER).status_code == 200
+
+
+def test_blocked_provider_with_rooms_also_keeps_role(client):
+    _block(client, USER_PROVIDER_ID)
+
+    r = client.patch(
+        f"/api/v1/admin/users/{USER_PROVIDER_ID}/role", headers=ADMIN, json={"role": "Client"}
+    )
+
+    assert r.status_code == 409
+    assert r.json()["error"]["code"] == "PROVIDER_HAS_ROOMS"
+
+
+def test_provider_can_be_demoted_after_rooms_are_reassigned(client, db_engine):
+    new_provider_id, _ = _create_provider(db_engine)
+    for room_id in (ROOM_1_ID, ROOM_2_ID):
+        assert (
+            client.patch(
+                f"/api/v1/admin/rooms/{room_id}/provider",
+                headers=ADMIN,
+                json={"provider_id": new_provider_id},
+            ).status_code
+            == 200
+        )
+
+    r = client.patch(
+        f"/api/v1/admin/users/{USER_PROVIDER_ID}/role", headers=ADMIN, json={"role": "Client"}
+    )
+
+    assert r.status_code == 200
+    assert r.json()["role"] == "Client"
+    # Приміщення працюють далі з новим постачальником
+    assert _searchable_rooms(client) == SEED_ROOMS

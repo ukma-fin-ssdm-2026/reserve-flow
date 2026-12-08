@@ -82,6 +82,7 @@ class AuditAction(str, Enum):
     ROOM_PROVIDER_CHANGED = "RoomProviderChanged"
     USER_BLOCKED = "UserBlocked"
     USER_UNBLOCKED = "UserUnblocked"
+    USER_ROLE_CHANGED = "UserRoleChanged"
     NOTIFICATION_FAILED = "NotificationFailed"
 
 

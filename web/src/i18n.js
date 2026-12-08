@@ -34,6 +34,8 @@ const ERROR_MESSAGES_EN = {
   ACTIVE_BOOKING_NEEDS_CONFIRMATION:
     "This slot has an active booking and cannot be closed directly.",
   ROOM_ALREADY_EXISTS: "A room with this number already exists in the selected building.",
+  PROVIDER_HAS_ROOMS:
+    "This provider is still responsible for rooms. Assign the rooms to another provider first.",
   EMAIL_ALREADY_USED: "An account with this email already exists.",
   INVALID_CURRENT_PASSWORD: "Current password is incorrect.", // pragma: allowlist secret
   SERVICE_UNAVAILABLE: "Service is temporarily unavailable. Please try again in a few seconds.",
@@ -68,30 +70,15 @@ const DICT = {
     "Microsoft sign-in failed. Please try again.",
   ],
   testAccounts: ["Тестові акаунти:", "Test accounts:"],
-  noAccount: ["Немає акаунта?", "No account yet?"],
-  toRegister: ["Зареєструватися", "Sign up"],
-  register: {
-    title: ["Реєстрація", "Sign up"],
-    fullName: ["Ім'я та прізвище", "Full name"],
-    role: ["Я хочу", "I want to"],
-    roleClient: ["бронювати приміщення (клієнт)", "book rooms (client)"],
-    roleProvider: ["надавати приміщення (постачальник)", "offer rooms (provider)"],
-    ukmaEmailHint: [
-      "Використовуйте корпоративну пошту @ukma.edu.ua.",
-      "Use your corporate @ukma.edu.ua email address.",
-    ],
-    ukmaEmailRequired: [
-      "Реєстрація дозволена лише з корпоративною поштою @ukma.edu.ua.",
-      "Registration is only allowed with a @ukma.edu.ua email address.",
-    ],
+  newAccountHint: [
+    "Новий акаунт створюється під час першого входу через Microsoft. Роль постачальника чи адміністратора призначає адміністратор.",
+    "A new account is created on your first Microsoft sign-in. Provider or admin roles are granted by an administrator.",
+  ],
+  password: {
     passwordHint: [
       "Щонайменше 8 символів, хоча б одна літера й одна цифра.",
       "At least 8 characters, including a letter and a digit.",
     ],
-    submit: ["Зареєструватися", "Sign up"],
-    submitting: ["Реєстрація…", "Signing up…"],
-    haveAccount: ["Вже маєте акаунт?", "Already have an account?"],
-    toLogin: ["Увійти", "Sign in"],
     tooShort: ["Пароль має містити щонайменше 8 символів.", "Password must be at least 8 characters."],
     noLetter: ["Пароль має містити хоча б одну літеру.", "Password must contain a letter."],
     noDigit: ["Пароль має містити хоча б одну цифру.", "Password must contain a digit."],
@@ -290,6 +277,11 @@ const DICT = {
     confirmBlock: ["Підтвердити блокування", "Confirm block"],
     blockReasonPlaceholder: ["Причина (необов'язково)", "Reason (optional)"],
     adminProtected: ["Адміністратор захищений", "Admin protected"],
+    roleChangeLabel: ["Змінити роль", "Change role"],
+    roleChangedNotice: fmt(
+      "Роль змінено на «{0}». Користувач увійде знову вже з новою роллю.",
+      "Role changed to “{0}”. The user will sign in again with the new role.",
+    ),
     blockedNotice: [
       "Користувача заблоковано — активні сесії анульовано.",
       "User blocked — active sessions revoked.",
@@ -323,6 +315,7 @@ const DICT = {
       RoomRejected: ["Відхилення приміщення", "Room rejected"],
       RoomProviderChanged: ["Зміна постачальника приміщення", "Room provider changed"],
       UserBlocked: ["Блокування користувача", "User blocked"],
+      UserRoleChanged: ["Зміна ролі користувача", "User role changed"],
       UserUnblocked: ["Розблокування користувача", "User unblocked"],
       NotificationFailed: ["Помилка сповіщення", "Notification failed"],
     },

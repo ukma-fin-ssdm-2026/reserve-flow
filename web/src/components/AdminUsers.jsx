@@ -43,7 +43,23 @@ function UserBlockControls({ user, confirming, setConfirming, onToggleBlock, t }
   );
 }
 
-function UserRow({ user, confirming, setConfirming, onToggleBlock, t }) {
+function UserRoleSelect({ user, onChangeRole, t }) {
+  if (user.role === "Admin") return null;
+  return (
+    <label className="inline">
+      {t.users.roleChangeLabel}
+      <select value={user.role} onChange={(e) => onChangeRole(user.id, e.target.value)}>
+        {Object.entries(t.roles).map(([code, label]) => (
+          <option key={code} value={code}>
+            {label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function UserRow({ user, confirming, setConfirming, onToggleBlock, onChangeRole, t }) {
   const statusBadgeClass = user.is_blocked ? "badge badge-rejected" : "badge badge-confirmed";
   const statusLabel = user.is_blocked ? t.users.blockedBadge : t.users.activeBadge;
   const roleLabel = t.roles[user.role] || user.role;
@@ -61,6 +77,7 @@ function UserRow({ user, confirming, setConfirming, onToggleBlock, t }) {
         </div>
       </div>
       <div className="actions">
+        <UserRoleSelect user={user} onChangeRole={onChangeRole} t={t} />
         <UserBlockControls
           user={user}
           confirming={confirming}
@@ -75,7 +92,8 @@ function UserRow({ user, confirming, setConfirming, onToggleBlock, t }) {
 
 /**
  * Адмін-панель керування обліковими записами користувачів (US-008, FR-012):
- * перегляд списку, фільтрація за роллю/станом, блокування з підтвердженням і розблокування.
+ * перегляд списку, фільтрація за роллю/станом, зміна ролі (FR-001), блокування з підтвердженням
+ * і розблокування.
  */
 export default function AdminUsers({ session, lang = "uk" }) {
   const { access_token: token } = session;
@@ -114,15 +132,31 @@ export default function AdminUsers({ session, lang = "uk" }) {
     void loadUsers(0);
   }, [loadUsers]);
 
+  function replaceUser(updated) {
+    setPage((prev) => ({
+      ...prev,
+      items: prev.items.map((u) => (u.id === updated.id ? updated : u)),
+    }));
+  }
+
+  async function handleChangeRole(userId, role) {
+    setError("");
+    setNotice("");
+    try {
+      const updated = await api.setUserRole(token, userId, role);
+      replaceUser(updated);
+      setNotice(t.users.roleChangedNotice(t.roles[updated.role] || updated.role));
+    } catch (err) {
+      setError(translateErrorWithDetails(err, lang));
+    }
+  }
+
   async function handleToggleBlock(userId, isBlocked, reason) {
     setError("");
     setNotice("");
     try {
       const updated = await api.setUserBlocked(token, userId, isBlocked, reason?.trim() || undefined);
-      setPage((prev) => ({
-        ...prev,
-        items: prev.items.map((u) => (u.id === updated.id ? updated : u)),
-      }));
+      replaceUser(updated);
       setConfirming(null);
       if (!isBlocked) {
         setNotice(t.users.unblockedNotice);
@@ -180,6 +214,7 @@ export default function AdminUsers({ session, lang = "uk" }) {
               confirming={confirming}
               setConfirming={setConfirming}
               onToggleBlock={(id, blocked, reason) => void handleToggleBlock(id, blocked, reason)}
+              onChangeRole={(id, role) => void handleChangeRole(id, role)}
               t={t}
             />
           ))}
@@ -199,4 +234,5 @@ export default function AdminUsers({ session, lang = "uk" }) {
   );
 }
 
-/* Використання ШІ: компонент створено за допомогою ШІ Gemini; перевірено учасником команди. */
+/* Використання ШІ: компонент створено за допомогою ШІ Gemini; перевірено учасником команди.
+   Зміну ролі додано за допомогою ШІ Claude. */

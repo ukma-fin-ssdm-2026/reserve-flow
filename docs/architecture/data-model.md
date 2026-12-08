@@ -107,7 +107,7 @@
 
         user_id: UUID (FK -> User.id, Nullable) — <<персональні дані>>; порожнє, якщо actor_type = System
 
-        action: Enum (BookingCreated, BookingCancelled, BookingConfirmed, BookingRejected, SlotStatusChanged, RoomRequestSubmitted, RoomApproved, RoomRejected, RoomProviderChanged, UserBlocked, UserUnblocked, NotificationFailed)
+        action: Enum (BookingCreated, BookingCancelled, BookingConfirmed, BookingRejected, SlotStatusChanged, RoomRequestSubmitted, RoomApproved, RoomRejected, RoomProviderChanged, UserBlocked, UserUnblocked, UserRoleChanged, NotificationFailed)
 
         entity_type: Enum (User, Room, TimeSlot, Booking, Notification)
 

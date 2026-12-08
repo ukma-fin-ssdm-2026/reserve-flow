@@ -56,7 +56,6 @@ TOOL_NAMES = {
     # bandit B105 — хибне спрацювання: ключ містить «token», а значення — назва інструмента
     "issue_token_api_v1_auth_token_post": "issue_token",  # nosec B105
     "read_me_api_v1_auth_me_get": "who_am_i",
-    "register_api_v1_auth_register_post": "register_user",
     "patch_me_api_v1_auth_me_patch": "update_my_profile",
     "post_my_password_api_v1_auth_me_password_post": (  # pragma: allowlist secret
         "change_my_password"
@@ -83,6 +82,7 @@ TOOL_NAMES = {
     ),
     "list_admin_users_api_v1_admin_users_get": "list_users",
     "update_admin_user_block_api_v1_admin_users__user_id__patch": "set_user_blocked",
+    "update_admin_user_role_api_v1_admin_users__user_id__role_patch": "set_user_role",
 }
 
 mcp = FastMCP.from_fastapi(

@@ -1,67 +1,22 @@
-"""User & Auth Service: реєстрація (FR-001) і керування власним акаунтом (FR-017), HLD 4.2.2."""
+"""User & Auth Service: обліковий запис через Microsoft (FR-001), ролі й блокування від
+адміністратора (FR-012) і керування власним акаунтом (FR-017), HLD 4.2.2."""
 
 from uuid import UUID
 
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, func, select
 
-from models import ActorType, AuditAction, AuditLog, EntityType, Role, User, UserNotification
+from models import ActorType, AuditAction, AuditLog, EntityType, Role, Room, User, UserNotification
 from security import hash_password, validate_password_strength, verify_password
 from services.bookings import reject_pending_bookings_of_provider
 from services.exceptions import (
     CannotBlockAdmin,
-    EmailAlreadyUsed,
+    CannotChangeAdminRole,
     InvalidCurrentPassword,
+    ProviderHasRooms,
     UserNotFound,
     WeakPassword,
 )
-
-# Ролі, які можна обрати під час самостійної реєстрації. Адміністратора — ні.
-SELF_REGISTRATION_ROLES = frozenset({Role.CLIENT, Role.PROVIDER})
-ALLOWED_EMAIL_DOMAIN = "@ukma.edu.ua"
-
-
-def email_exists(session: Session, email: str) -> bool:
-    statement = select(User.id).where(func.lower(User.email) == email.lower())
-    return session.exec(statement).first() is not None
-
-
-def register_user(
-    session: Session, *, email: str, full_name: str, password: str, role: Role
-) -> User:
-    """Створює користувача з bcrypt-хешем пароля і повертає його.
-
-    Email зберігається в нижньому регістрі: вхід (routes/auth.py) теж порівнює
-    email без урахування регістру, тож Client@x і client@x — один акаунт.
-    """
-    if role not in SELF_REGISTRATION_ROLES:
-        # Схема RegisterRequest це вже відсікає; перевірка тут — на випадок іншого виклику.
-        raise ValueError(f"Роль {role.value} не можна обрати під час реєстрації")
-
-    _check_strength(password)
-
-    normalized_email = email.lower()
-    if not normalized_email.endswith(ALLOWED_EMAIL_DOMAIN):
-        raise ValueError("Реєстрація дозволена лише з корпоративною поштою @ukma.edu.ua")
-    if email_exists(session, normalized_email):
-        raise EmailAlreadyUsed(normalized_email)
-
-    user = User(
-        email=normalized_email,
-        full_name=full_name,
-        password_hash=hash_password(password),
-        role=role,
-    )
-    session.add(user)
-    try:
-        session.commit()
-    except IntegrityError:
-        # Два одночасні запити з тим самим email: другий упирається в UNIQUE(email).
-        session.rollback()
-        raise EmailAlreadyUsed(normalized_email) from None
-    session.refresh(user)
-    return user
-
 
 # Користувачі, що входять лише через Microsoft, не мають пароля: такий хеш
 # не перевіряється жодним паролем (security.verify_password -> False).
@@ -127,7 +82,7 @@ def update_profile(
 
 def change_password(
     session: Session, user_id: UUID, *, current_password: str, new_password: str
-) -> None:
+) -> User:
     """Змінює пароль лише після перевірки поточного: викрадений токен сам по собі
     не дає змінити пароль і перехопити акаунт."""
     user = session.get(User, user_id)
@@ -137,6 +92,8 @@ def change_password(
     user.password_hash = hash_password(new_password)
     session.add(user)
     session.commit()
+    session.refresh(user)
+    return user
 
 
 def set_user_blocked(
@@ -182,6 +139,53 @@ def set_user_blocked(
         raise
     session.refresh(user)
     return user, rejected
+
+
+def set_user_role(session: Session, user_id: UUID, *, role: Role, admin_id: UUID) -> User:
+    """Змінює роль користувача й записує AuditLog `UserRoleChanged` (FR-001, FR-012).
+
+    Самостійно обрати роль не можна: новий користувач завжди клієнт, а постачальника
+    чи адміністратора призначає адміністратор. Власну роль і роль іншого адміністратора
+    змінити не можна, щоб система не лишилась без адміністратора.
+    Постачальнику, який ще відповідає за приміщення, роль не змінюється (`ProviderHasRooms`):
+    інакше приміщення лишилися б без постачальника, який підтверджує бронювання (FR-012).
+    Спершу адміністратор призначає їх іншому постачальнику.
+    Наявні токени користувача одразу стають недійсними (роль у JWT уже не збігається).
+    """
+    user = session.get(User, user_id)
+    if user is None:
+        raise UserNotFound(str(user_id))
+    if user.id == admin_id or user.role == Role.ADMIN:
+        raise CannotChangeAdminRole(str(user_id))
+    if user.role == role:
+        return user
+    if user.role == Role.PROVIDER:
+        rooms_count = session.exec(
+            select(func.count()).select_from(Room).where(Room.provider_id == user.id)
+        ).one()
+        if rooms_count:
+            raise ProviderHasRooms(rooms_count)
+
+    previous = user.role
+    try:
+        user.role = role
+        session.add(user)
+        session.add(
+            AuditLog(
+                actor_type=ActorType.USER,
+                user_id=admin_id,
+                action=AuditAction.USER_ROLE_CHANGED,
+                entity_type=EntityType.USER,
+                entity_id=user.id,
+                details=f"{previous.value} -> {role.value}",
+            )
+        )
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+    session.refresh(user)
+    return user
 
 
 # Використання ШІ: код написано за допомогою ШІ Claude.

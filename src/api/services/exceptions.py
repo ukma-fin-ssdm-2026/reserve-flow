@@ -9,10 +9,6 @@ class SlotUnavailable(Exception):
     """Слот закрито постачальником або він має активне бронювання (-> 409 SLOT_UNAVAILABLE)."""
 
 
-class EmailAlreadyUsed(Exception):
-    """Користувач із таким email уже існує (-> 409 EMAIL_ALREADY_USED)."""
-
-
 class WeakPassword(Exception):
     """Пароль не відповідає правилам надійності (-> 422 VALIDATION_ERROR).
 
@@ -46,6 +42,19 @@ class InvalidRoomModerationTransition(Exception):
 
 class UserNotFound(Exception):
     """Користувача з таким id не існує (-> 404 NOT_FOUND)."""
+
+
+class CannotChangeAdminRole(Exception):
+    """Спроба змінити власну роль або роль іншого адміністратора (-> 403 FORBIDDEN)."""
+
+
+class ProviderHasRooms(Exception):
+    """Постачальник ще відповідає за приміщення, тож його роль змінити не можна,
+    доки адміністратор не призначить їх іншому постачальнику (-> 409 PROVIDER_HAS_ROOMS)."""
+
+    def __init__(self, rooms_count: int) -> None:
+        super().__init__(str(rooms_count))
+        self.rooms_count = rooms_count
 
 
 class CannotBlockAdmin(Exception):

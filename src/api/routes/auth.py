@@ -1,6 +1,6 @@
 """Автентифікація і власний акаунт (ADR-003, L5-12, FR-001, FR-017).
 
-/register, /token і /microsoft — єдині кінцеві точки, доступні без токена
+/token і /microsoft — єдині кінцеві точки, доступні без токена
 (default deny, Лекція 5).
 /me — профіль поточного користувача: перегляд, зміна імені й сповіщень, зміна пароля.
 """
@@ -8,7 +8,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlmodel import Session, func, select
 
 from config import API_PREFIX
@@ -16,14 +16,12 @@ import entra
 from db import get_session
 from deps import CurrentUser, to_user_out
 from errors import AppError, ErrorCode, ErrorDetail, error_responses
-from models import Role as UserRole
 from models import User
 from schemas.auth import (
     MicrosoftLoginConfig,
     MicrosoftLoginRequest,
     PasswordChange,
     ProfileUpdate,
-    RegisterRequest,
     TokenOut,
     TokenRequest,
     UserOut,
@@ -34,11 +32,10 @@ from security import (
     verify_dummy_password,
     verify_password,
 )
-from services.exceptions import EmailAlreadyUsed, InvalidCurrentPassword, WeakPassword
+from services.exceptions import InvalidCurrentPassword, WeakPassword
 from services.users import (
     change_password,
     get_or_create_microsoft_user,
-    register_user,
     update_profile,
 )
 
@@ -69,50 +66,10 @@ def _weak_password_error(exc: WeakPassword, field: str) -> AppError:
 
 def _token_for(user: User) -> TokenOut:
     return TokenOut(
-        access_token=create_access_token(str(user.id), user.role.value),
+        access_token=create_access_token(str(user.id), user.role.value, user.password_hash),
         expires_in=int(access_token_ttl().total_seconds()),
         user=to_user_out(user),
     )
-
-
-@router.post(
-    "/register",
-    response_model=TokenOut,
-    status_code=status.HTTP_201_CREATED,
-    summary="Зареєструватися",
-    description=(
-        "Створює обліковий запис клієнта (`Client`, за замовчуванням) або постачальника "
-        "(`Provider`) і одразу повертає JWT — окремо входити не потрібно. "
-        "Дозволена лише корпоративна пошта домену `@ukma.edu.ua`. "
-        "Зареєструватися адміністратором не можна.\n\n"
-        "Пароль: щонайменше 8 символів, хоча б одна літера й одна цифра, "
-        "не більше 72 байтів у UTF-8. Зберігається лише bcrypt-хеш.\n\n"
-        "Email уже зайнятий (без урахування регістру) → `409 EMAIL_ALREADY_USED`; "
-        "слабкий пароль, некоректний email, ім'я чи роль → `422 VALIDATION_ERROR`."
-    ),
-    responses=error_responses(409, 422),
-)
-def register(
-    data: RegisterRequest,
-    session: Annotated[Session, Depends(get_session)],
-) -> TokenOut:
-    try:
-        user = register_user(
-            session,
-            email=data.email,
-            full_name=data.full_name,
-            password=data.password,
-            role=UserRole(data.role.value),
-        )
-    except WeakPassword as exc:
-        raise _weak_password_error(exc, "password") from None
-    except EmailAlreadyUsed:
-        raise AppError(
-            status.HTTP_409_CONFLICT,
-            ErrorCode.EMAIL_ALREADY_USED,
-            "Користувач із таким email уже зареєстрований",
-        ) from None
-    return _token_for(user)
 
 
 @router.post(
@@ -255,13 +212,14 @@ def patch_me(
 
 @router.post(
     "/me/password",
-    status_code=status.HTTP_204_NO_CONTENT,
+    response_model=TokenOut,
     summary="Змінити пароль",
     description=(
         "Змінює пароль поточного користувача після перевірки поточного пароля.\n\n"
+        "Усі раніше видані токени цього користувача (на всіх пристроях) одразу "
+        "перестають діяти — `401`. У відповіді — новий токен для поточної сесії.\n\n"
         "Невірний поточний пароль → `400 INVALID_CURRENT_PASSWORD`; "
-        "новий пароль не відповідає правилам → `422 VALIDATION_ERROR`.\n\n"
-        "Уже видані токени діють до кінця строку (`ACCESS_TOKEN_EXPIRE_MINUTES`)."
+        "новий пароль не відповідає правилам → `422 VALIDATION_ERROR`."
     ),
     responses=error_responses(400, 401, 422),
 )
@@ -269,9 +227,9 @@ def post_my_password(
     data: PasswordChange,
     current_user: CurrentUser,
     session: Annotated[Session, Depends(get_session)],
-) -> Response:
+) -> TokenOut:
     try:
-        change_password(
+        user = change_password(
             session,
             UUID(current_user.id),
             current_password=data.current_password,
@@ -285,4 +243,4 @@ def post_my_password(
         ) from None
     except WeakPassword as exc:
         raise _weak_password_error(exc, "new_password") from None
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    return _token_for(user)

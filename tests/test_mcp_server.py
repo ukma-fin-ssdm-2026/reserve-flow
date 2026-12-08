@@ -25,7 +25,6 @@ EXPECTED_TOOLS = {
     "health_check_api_v1_health_get": "check_health",
     "issue_token_api_v1_auth_token_post": "issue_token",  # nosec B105 — назва інструмента
     "read_me_api_v1_auth_me_get": "who_am_i",
-    "register_api_v1_auth_register_post": "register_user",
     "patch_me_api_v1_auth_me_patch": "update_my_profile",
     "post_my_password_api_v1_auth_me_password_post": (  # pragma: allowlist secret
         "change_my_password"
@@ -52,6 +51,7 @@ EXPECTED_TOOLS = {
     ),
     "list_admin_users_api_v1_admin_users_get": "list_users",
     "update_admin_user_block_api_v1_admin_users__user_id__patch": "set_user_blocked",
+    "update_admin_user_role_api_v1_admin_users__user_id__role_patch": "set_user_role",
 }
 
 
