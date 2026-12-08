@@ -87,9 +87,11 @@ describe("Account (FR-017)", () => {
     expect(screen.getByLabelText("Ім'я та прізвище").value).toBe("Введене Ім'я");
   });
 
-  it("змінює пароль і очищає поля", async () => {
-    const fetchMock = mockApi({ "POST /auth/me/password": () => reply(204) });
-    render(<Account session={SESSION} />);
+  it("змінює пароль, переходить на новий токен і очищає поля", async () => {
+    const tokenOut = { access_token: "new-jwt", expires_in: 1800, user: ME };
+    const fetchMock = mockApi({ "POST /auth/me/password": () => reply(200, tokenOut) });
+    const onSessionRefresh = vi.fn();
+    render(<Account session={SESSION} onSessionRefresh={onSessionRefresh} />);
 
     fillPasswords("old-pass1", "new-pass22");
 
@@ -100,6 +102,7 @@ describe("Account (FR-017)", () => {
       new_password: "new-pass22",
     });
     expect(screen.getByLabelText("Поточний пароль").value).toBe("");
+    expect(onSessionRefresh).toHaveBeenCalledWith(tokenOut);
   });
 
   it("не відправляє запит, якщо нові паролі не збігаються або пароль слабкий", async () => {

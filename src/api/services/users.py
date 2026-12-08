@@ -126,7 +126,7 @@ def update_profile(
 
 def change_password(
     session: Session, user_id: UUID, *, current_password: str, new_password: str
-) -> None:
+) -> User:
     """Змінює пароль лише після перевірки поточного: викрадений токен сам по собі
     не дає змінити пароль і перехопити акаунт."""
     user = session.get(User, user_id)
@@ -136,6 +136,8 @@ def change_password(
     user.password_hash = hash_password(new_password)
     session.add(user)
     session.commit()
+    session.refresh(user)
+    return user
 
 
 def set_user_blocked(

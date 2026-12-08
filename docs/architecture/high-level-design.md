@@ -104,7 +104,7 @@ SPA звертається до API через HTTPS/REST з використа�
 | Auth | `POST /api/v1/auth/register` <!-- раніше: POST /api/auth/register --> | — | `email`, `full_name`, `password`, `role` (`Client` / `Provider`; `Admin` не можна) | `201` + `access_token` (JWT) і профіль | `409` EMAIL_ALREADY_USED, `422` слабкий пароль чи некоректні поля | FR-001, SEC-001 |
 | Auth | `GET /api/v1/auth/me` | Будь-яка (з токеном) | — | `200` + `UserOut` (зокрема `notifications_enabled`) | `401` | FR-001, FR-017 |
 | Auth | `PATCH /api/v1/auth/me` | Будь-яка (з токеном) | `full_name`, `notifications_enabled` (хоча б одне; email і роль — ні) | `200` + `UserOut` | `401`, `422` | FR-017, FR-014 |
-| Auth | `POST /api/v1/auth/me/password` | Будь-яка (з токеном) | `current_password`, `new_password` | `204` | `400` INVALID_CURRENT_PASSWORD, `401`, `422` слабкий пароль | FR-017, SEC-001 |
+| Auth | `POST /api/v1/auth/me/password` | Будь-яка (з токеном) | `current_password`, `new_password` | `200` + новий `access_token` (JWT); усі раніше видані токени користувача → `401` | `400` INVALID_CURRENT_PASSWORD, `401`, `422` слабкий пароль | FR-017, SEC-001 |
 | Room | `GET /api/v1/slots` <!-- раніше: GET /api/rooms/search --> | Будь-яка (з токеном) | `room_id`, `date`, `start`, `end`, `capacity`, `has_projector`, `is_shelter`, `building`, `limit`, `offset` | `200` + `Page[SlotOut]` (список вільних слотів) | `401`, `422` (напр., кінець раніше за початок) | FR-003, PERF-001, D-02, D-05 |
 | Room | `GET /api/v1/rooms/{room_id}` | Будь-яка (з токеном) | `room_id` (Path) | `200` + `RoomOut` (деталі приміщення) | `401`, `404` приміщення не знайдено | FR-003, D-02 |
 | Room | `PATCH /api/v1/slots/{slot_id}` <!-- раніше: PATCH /api/slots/{slot_id} --> | Постачальник | `is_available`, `closure_reason` (обов'язкова при закритті) | `200` + `SlotOut` | `401`, `403` інша роль, `404` слот не знайдено, `409` ACTIVE_BOOKING_NEEDS_CONFIRMATION (на слоті є активне бронювання), `422` закриття без причини | FR-008, FR-009, D-02 |
@@ -128,7 +128,7 @@ APIRouter не працює з БД напряму: він викликає оп
 |---|---|---|---|---|
 | User & Auth Service | `register(email, full_name, password, role)` | Auth APIRouter | `User` / `EmailAlreadyUsed` | FR-001 |
 | User & Auth Service | `update_profile(user_id, full_name, notifications_enabled)` | Auth APIRouter | `User` | FR-017 |
-| User & Auth Service | `change_password(user_id, current_password, new_password)` | Auth APIRouter | — / `InvalidCurrentPassword`, `WeakPassword` | FR-017, SEC-001 |
+| User & Auth Service | `change_password(user_id, current_password, new_password)` | Auth APIRouter | `User` / `InvalidCurrentPassword`, `WeakPassword` | FR-017, SEC-001 |
 | User & Auth Service | `authenticate(email, password)` | Auth APIRouter | JWT / `InvalidCredentials`, `UserBlocked` | FR-001, FR-012 |
 | User & Auth Service | `get_current_user(token)` | усі APIRouter (`Depends`) | `User` / `Unauthorized`, `UserBlocked` | FR-002, SEC-001 |
 | User & Auth Service | `set_blocked(user_id, blocked, admin)` | Admin APIRouter | `User` / `CannotBlockAdmin` | FR-012 |
