@@ -33,6 +33,7 @@ const ERROR_MESSAGES_EN = {
   INVALID_STATUS_TRANSITION: "This booking status change is not allowed.",
   ACTIVE_BOOKING_NEEDS_CONFIRMATION:
     "This slot has an active booking and cannot be closed directly.",
+  ROOM_ALREADY_EXISTS: "A room with this number already exists in the selected building.",
   EMAIL_ALREADY_USED: "An account with this email already exists.",
   INVALID_CURRENT_PASSWORD: "Current password is incorrect.", // pragma: allowlist secret
   SERVICE_UNAVAILABLE: "Service is temporarily unavailable. Please try again in a few seconds.",
@@ -109,11 +110,13 @@ const DICT = {
     ]),
     Provider: tabList([
       ["bookings", "Заявки на мої приміщення", "Room Requests"],
+      ["rooms", "Мої приміщення", "My Rooms"],
       ["slots", "Слоти", "Time Slots"],
       ["account", "Мій акаунт", "My Account"],
     ]),
     Admin: tabList([
       ["bookings", "Усі бронювання", "All Bookings"],
+      ["rooms", "Модерація приміщень", "Room Moderation"],
       ["slots", "Слоти", "Time Slots"],
       ["audit", "Журнал дій", "Audit Log"],
       ["account", "Мій акаунт", "My Account"],
@@ -211,6 +214,40 @@ const DICT = {
     changePassword: ["Змінити пароль", "Change password"],
     changingPassword: ["Зміна…", "Changing…"],
     passwordChanged: ["Пароль змінено.", "Password changed."],
+  },
+  rooms: {
+    statusLabel: ["Статус модерації", "Moderation status"],
+    allStatuses: ["Усі", "All"],
+    refresh: ["Оновити", "Refresh"],
+    addButton: ["Додати приміщення", "Add room"],
+    addTitle: ["Нове приміщення", "New room request"],
+    editTitle: ["Редагування приміщення", "Edit room request"],
+    nameUa: ["Назва (українською)", "Name (Ukrainian)"],
+    nameEn: ["Назва (англійською, необов'язково)", "Name (English, optional)"],
+    roomNumber: ["Номер аудиторії", "Room number"],
+    capacity: ["Місткість", "Capacity"],
+    submitRequest: ["Надіслати на модерацію", "Submit for moderation"],
+    submitting: ["Надсилання…", "Submitting…"],
+    editAction: ["Редагувати", "Edit"],
+    approveAction: ["Погодити", "Approve"],
+    rejectAction: ["Відхилити", "Reject"],
+    rejectionReason: ["Причина відхилення", "Rejection reason"],
+    empty: ["Приміщень за цим фільтром немає.", "No rooms match this filter."],
+    providerPrefix: fmt("Постачальник: {0}", "Provider: {0}"),
+    submittedNotice: [
+      "Запит надіслано адміністратору на модерацію.",
+      "Room request submitted for administrator moderation.",
+    ],
+    approvedNotice: [
+      "Приміщення погоджено й опубліковано в пошуку.",
+      "Room approved and published in search.",
+    ],
+    rejectedNotice: ["Запит на приміщення відхилено.", "Room request rejected."],
+    statuses: {
+      Pending: ["Очікує модерації", "Pending moderation"],
+      Approved: ["Погоджено", "Approved"],
+      Rejected: ["Відхилено", "Rejected"],
+    },
   },
   audit: {
     actionLabel: ["Дія", "Action"],

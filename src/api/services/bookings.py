@@ -15,7 +15,9 @@ from models import (
     Booking,
     BookingStatus,
     EntityType,
+    ModerationStatus,
     Notification,
+    Room,
     TimeSlot,
 )
 from services.exceptions import SlotNotFound, SlotUnavailable
@@ -62,6 +64,10 @@ def create_booking(
             raise SlotNotFound(str(slot_id))
 
         if not slot.is_available:
+            raise SlotUnavailable(str(slot_id))
+
+        room = session.get(Room, slot.room_id)
+        if room is None or room.moderation_status != ModerationStatus.APPROVED:
             raise SlotUnavailable(str(slot_id))
 
         # Не дозволяємо бронювати слот, який уже почався або починається зараз.

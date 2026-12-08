@@ -1113,7 +1113,305 @@
         }
       }
     },
+    "/api/v1/rooms": {
+      "get": {
+        "tags": [
+          "rooms"
+        ],
+        "summary": "Список приміщень",
+        "description": "Повертає сторінку приміщень відповідно до ролі (FR-002, FR-011):\n\n* `Provider` — власні приміщення в усіх станах модерації (`Pending`, `Approved`, `Rejected`);\n* `Admin` — усі приміщення системи;\n* `Client` — лише погоджені приміщення (`Approved`).",
+        "operationId": "list_rooms_api_v1_rooms_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ModerationStatusEnum"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Фільтр за статусом модерації",
+              "title": "Status"
+            },
+            "description": "Фільтр за статусом модерації"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Скільки елементів повернути (1–100)",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "Скільки елементів повернути (1–100)"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Скільки елементів пропустити від початку",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Скільки елементів пропустити від початку"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_RoomOut_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Немає токена або токен недійсний",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Помилка валідації вхідних даних",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Сервіс тимчасово недоступний (БД не відповіла вчасно), повторіть пізніше",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "rooms"
+        ],
+        "summary": "Подати запит на додавання приміщення",
+        "description": "Створює нове приміщення постачальника зі статусом `Pending` і відправляє його на модерацію адміністратору (FR-011, US-001). До погодження адміністратором приміщення не публікується в пошуку слотів.",
+        "operationId": "create_room_request_api_v1_rooms_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoomCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Немає токена або токен недійсний",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостатньо прав або ресурс належить іншому користувачу",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфлікт стану ресурсу",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Помилка валідації вхідних даних",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Сервіс тимчасово недоступний (БД не відповіла вчасно), повторіть пізніше",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/rooms/{room_id}": {
+      "patch": {
+        "tags": [
+          "rooms"
+        ],
+        "summary": "Подати запит на редагування приміщення",
+        "description": "Оновлює дані власного приміщення постачальника і переводить його в статус `Pending` для повторної модерації адміністратором до публікації змін (FR-011).",
+        "operationId": "edit_room_request_api_v1_rooms__room_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "ID приміщення",
+              "title": "Room Id"
+            },
+            "description": "ID приміщення"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoomUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Немає токена або токен недійсний",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостатньо прав або ресурс належить іншому користувачу",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс не знайдено",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфлікт стану ресурсу",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Помилка валідації вхідних даних",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Сервіс тимчасово недоступний (БД не відповіла вчасно), повторіть пізніше",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
       "get": {
         "tags": [
           "rooms"
@@ -1332,6 +1630,231 @@
           },
           "403": {
             "description": "Недостатньо прав або ресурс належить іншому користувачу",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Помилка валідації вхідних даних",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Сервіс тимчасово недоступний (БД не відповіла вчасно), повторіть пізніше",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/rooms": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Список приміщень для модерації",
+        "description": "Повертає приміщення усіх постачальників для адміністрування й модерації (FR-011, US-001). За замовчуванням запити у статусі `Pending` ідуть першими.",
+        "operationId": "list_admin_rooms_api_v1_admin_rooms_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ModerationStatusEnum"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Фільтр за статусом модерації",
+              "title": "Status"
+            },
+            "description": "Фільтр за статусом модерації"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Скільки елементів повернути (1–100)",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "Скільки елементів повернути (1–100)"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Скільки елементів пропустити від початку",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Скільки елементів пропустити від початку"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_RoomOut_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Немає токена або токен недійсний",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостатньо прав або ресурс належить іншому користувачу",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Помилка валідації вхідних даних",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Сервіс тимчасово недоступний (БД не відповіла вчасно), повторіть пізніше",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/rooms/{room_id}": {
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Погодити або відхилити запит на приміщення",
+        "description": "Змінює статус модерації приміщення з `Pending` на `Approved` або `Rejected` (FR-011, US-001, D-03).\n\n* `Approved` — фіксує `approved_by`, створює вільні слоти у розкладі (якщо їх ще немає) і публікує приміщення в пошуку;\n* `Rejected` — вимагає непорожню причину `reason` (від 3 символів, інакше `422`), приміщення не з'являється в пошуку.",
+        "operationId": "moderate_room_request_api_v1_admin_rooms__room_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "ID приміщення",
+              "title": "Room Id"
+            },
+            "description": "ID приміщення"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoomModerationIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Немає токена або токен недійсний",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостатньо прав або ресурс належить іншому користувачу",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс не знайдено",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфлікт стану ресурсу",
             "content": {
               "application/json": {
                 "schema": {
@@ -1797,6 +2320,7 @@
           "CANCELLATION_TOO_LATE",
           "INVALID_STATUS_TRANSITION",
           "ACTIVE_BOOKING_NEEDS_CONFIRMATION",
+          "ROOM_ALREADY_EXISTS",
           "EMAIL_ALREADY_USED",
           "INVALID_CURRENT_PASSWORD",
           "VALIDATION_ERROR",
@@ -2017,6 +2541,27 @@
         ],
         "title": "Page[BookingOut]"
       },
+      "Page_RoomOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RoomOut"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Елементи поточної сторінки"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/PaginationInfo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "pagination"
+        ],
+        "title": "Page[RoomOut]"
+      },
       "Page_SlotOut_": {
         "properties": {
           "items": {
@@ -2221,6 +2766,111 @@
         "title": "Role",
         "description": "Ролі користувачів (docs/architecture/data-model.md, User.role)."
       },
+      "RoomCreate": {
+        "properties": {
+          "name_ua": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Name Ua",
+            "examples": [
+              "Аудиторія 4-305"
+            ]
+          },
+          "name_en": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name En",
+            "description": "Назва англійською (за відсутності формується автоматично)",
+            "examples": [
+              "Room 4-305"
+            ]
+          },
+          "building_ua": {
+            "$ref": "#/components/schemas/BuildingEnum",
+            "description": "Корпус"
+          },
+          "room_number": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Room Number",
+            "examples": [
+              "305"
+            ]
+          },
+          "capacity": {
+            "type": "integer",
+            "maximum": 500.0,
+            "minimum": 1.0,
+            "title": "Capacity",
+            "examples": [
+              30
+            ]
+          },
+          "has_projector": {
+            "type": "boolean",
+            "title": "Has Projector",
+            "description": "Наявність проєктора",
+            "default": false
+          },
+          "is_shelter": {
+            "type": "boolean",
+            "title": "Is Shelter",
+            "description": "Чи є укриттям",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "name_ua",
+          "building_ua",
+          "room_number",
+          "capacity"
+        ],
+        "title": "RoomCreate",
+        "description": "Запит постачальника на додавання нового приміщення (FR-011)."
+      },
+      "RoomModerationIn": {
+        "properties": {
+          "moderation_status": {
+            "type": "string",
+            "enum": [
+              "Approved",
+              "Rejected"
+            ],
+            "title": "Moderation Status",
+            "description": "Новий статус модерації: `Approved` або `Rejected`"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Причина рішення (обов'язкова у разі `Rejected`)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "moderation_status"
+        ],
+        "title": "RoomModerationIn",
+        "description": "Рішення адміністратора щодо запиту на публікацію приміщення (FR-011, D-03)."
+      },
       "RoomOut": {
         "properties": {
           "id": {
@@ -2234,6 +2884,18 @@
             "format": "uuid",
             "title": "Provider Id",
             "description": "UUID постачальника (відповідального)"
+          },
+          "provider_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Email",
+            "description": "Email відповідального постачальника"
           },
           "name_ua": {
             "type": "string",
@@ -2285,6 +2947,31 @@
           "moderation_status": {
             "$ref": "#/components/schemas/ModerationStatusEnum",
             "description": "Статус модерації"
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By",
+            "description": "UUID адміністратора, який погодив кімнату"
+          },
+          "decision_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Reason",
+            "description": "Причина останнього рішення модерації"
           }
         },
         "type": "object",
@@ -2303,6 +2990,112 @@
         ],
         "title": "RoomOut",
         "description": "Схема виводу для приміщення."
+      },
+      "RoomUpdate": {
+        "properties": {
+          "name_ua": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Ua",
+            "examples": [
+              "Аудиторія 4-305"
+            ]
+          },
+          "name_en": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name En",
+            "examples": [
+              "Room 4-305"
+            ]
+          },
+          "building_ua": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BuildingEnum"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Корпус"
+          },
+          "room_number": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Room Number",
+            "examples": [
+              "305"
+            ]
+          },
+          "capacity": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 500.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity",
+            "examples": [
+              35
+            ]
+          },
+          "has_projector": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Has Projector",
+            "description": "Наявність проєктора"
+          },
+          "is_shelter": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Shelter",
+            "description": "Чи є укриттям"
+          }
+        },
+        "type": "object",
+        "title": "RoomUpdate",
+        "description": "Запит постачальника на редагування власного приміщення з повторною модерацією (FR-011)."
       },
       "SlotOut": {
         "properties": {
