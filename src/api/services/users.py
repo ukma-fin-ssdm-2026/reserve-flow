@@ -60,7 +60,7 @@ def register_user(
 
 # Користувачі, що входять лише через Microsoft, не мають пароля: такий хеш
 # не перевіряється жодним паролем (security.verify_password -> False).
-NO_PASSWORD_HASH = "!no-login"
+NO_LOGIN_HASH = "!no-login"
 
 
 def get_or_create_microsoft_user(session: Session, *, email: str, full_name: str) -> User:
@@ -78,7 +78,7 @@ def get_or_create_microsoft_user(session: Session, *, email: str, full_name: str
     user = User(
         email=normalized_email,
         full_name=full_name,
-        password_hash=NO_PASSWORD_HASH,
+        password_hash=NO_LOGIN_HASH,
         role=Role.CLIENT,
     )
     session.add(user)
