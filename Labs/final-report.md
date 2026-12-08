@@ -55,7 +55,7 @@
 
 ## 3. Докази якості
 
-- **CI:** [запуск `CI` на коміті тегу `v1.1.0`](https://github.com/ukma-fin-ssdm-2026/reserve-flow/actions/runs/47903449358) (`f162eff`). Обов'язкові перевірки гілки `main`:
+- **CI:** [запуски `CI` на `main`](https://github.com/ukma-fin-ssdm-2026/reserve-flow/actions/workflows/ci.yml?query=branch%3Amain), зокрема на коміті тегу `v1.2.0`. Обов'язкові перевірки гілки `main`:
   - тести на PostgreSQL з покриттям;
   - лінтери й безпека;
   - актуальність OpenAPI;
