@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from config_check import ConfigError, validate_config
 from config import API_DESCRIPTION, API_TITLE, API_VERSION, CORS_ORIGINS
 from errors import register_error_handlers
+from https_only import add_hsts, https_redirect
 from routes.admin import router as admin_router
 from routes.auth import router as auth_router
 from routes.bookings import router as bookings_router
@@ -137,6 +138,15 @@ async def correlation_id_middleware(request: Request, call_next):
 
     response.headers["X-Correlation-ID"] = correlation_id
     return response
+
+
+@app.middleware("http")
+async def https_only_middleware(request: Request, call_next):
+    """SEC-001: http через проксі → 308 на https; відповіді по https — з HSTS."""
+    redirect = https_redirect(request)
+    if redirect is not None:
+        return redirect
+    return add_hsts(request, await call_next(request))
 
 
 # --- Обробники помилок -----------------------------------------------------

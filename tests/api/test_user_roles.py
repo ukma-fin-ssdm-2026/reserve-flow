@@ -12,7 +12,7 @@ import pytest
 from sqlmodel import Session, select
 
 from conftest import auth
-from mocks import USER_ADMIN_ID, USER_CLIENT_ID, USER_PROVIDER_ID
+from mocks import USER_ADMIN_ID, USER_CLIENT_ID
 from models import AuditAction, AuditLog, Role, User
 from security import create_access_token
 
@@ -60,11 +60,23 @@ def test_admin_promotes_client_to_provider_and_audit_is_written(client, db_engin
 
 
 def test_admin_can_demote_provider_to_client(client, db_engine):
-    r = client.patch(_role_url(USER_PROVIDER_ID), json={"role": "Client"}, headers=ADMIN)
+    # Постачальник без приміщень; з приміщеннями -> 409 (test_blocked_provider_rooms.py)
+    with Session(db_engine) as s:
+        provider = User(
+            email="roomless.provider@ukma.edu.ua",
+            full_name="Постачальник без приміщень",
+            password_hash="!no-login",  # pragma: allowlist secret
+            role=Role.PROVIDER,
+        )
+        s.add(provider)
+        s.commit()
+        provider_id = provider.id
+
+    r = client.patch(_role_url(provider_id), json={"role": "Client"}, headers=ADMIN)
 
     assert r.status_code == 200
     assert r.json()["role"] == "Client"
-    assert _role_logs(db_engine, USER_PROVIDER_ID)[0].details == "Provider -> Client"
+    assert _role_logs(db_engine, provider_id)[0].details == "Provider -> Client"
 
 
 def test_admin_can_grant_admin_role(client):
