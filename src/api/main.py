@@ -16,6 +16,7 @@ from routes.admin import router as admin_router
 from routes.auth import router as auth_router
 from routes.bookings import router as bookings_router
 from routes.health import router as health_router
+from routes.notifications import router as notifications_router
 from routes.rooms import router as rooms_router
 from routes.slots import router as slots_router
 
@@ -75,6 +76,10 @@ OPENAPI_TAGS = [
     {"name": "slots", "description": "Пошук вільних слотів і керування їхньою доступністю"},
     {"name": "rooms", "description": "Приміщення"},
     {"name": "bookings", "description": "Бронювання слотів"},
+    {
+        "name": "notifications",
+        "description": "Внутрішні сповіщення користувача про статус бронювань (US-004, TC-010)",
+    },
     {"name": "admin", "description": "Адміністрування та системний журнал аудиту (FR-013)"},
 ]
 
@@ -146,6 +151,7 @@ def root():
 app.include_router(health_router)  # Лаб 9, №7: перевірка стану з БД
 app.include_router(auth_router)  # L4-05
 app.include_router(bookings_router)
+app.include_router(notifications_router)  # US-004, TC-010
 app.include_router(slots_router)  # L4-07
 app.include_router(rooms_router)  # L4-07
 app.include_router(admin_router)  # FR-013, US-002

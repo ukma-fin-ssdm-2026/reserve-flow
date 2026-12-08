@@ -565,6 +565,137 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/notifications:
+    get:
+      tags:
+      - notifications
+      summary: Отримати власні сповіщення
+      description: Повертає сторінку внутрішніх сповіщень поточного користувача за
+        спаданням часу (US-004, TC-010). Параметр `unread_only=true` повертає лише
+        непрочитані.
+      operationId: list_notifications_api_v1_notifications_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: unread_only
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Повернути лише непрочитані сповіщення
+          default: false
+          title: Unread Only
+        description: Повернути лише непрочитані сповіщення
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          description: Скільки елементів повернути (1–100)
+          default: 20
+          title: Limit
+        description: Скільки елементів повернути (1–100)
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          description: Скільки елементів пропустити від початку
+          default: 0
+          title: Offset
+        description: Скільки елементів пропустити від початку
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_UserNotificationOut_'
+        '401':
+          description: Немає токена або токен недійсний
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Помилка валідації вхідних даних
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Сервіс тимчасово недоступний (БД не відповіла вчасно), повторіть
+            пізніше
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/notifications/{notification_id}:
+    patch:
+      tags:
+      - notifications
+      summary: Позначити сповіщення прочитаним
+      description: Змінює статус прочитання (`is_read`) власного сповіщення (D-03).
+      operationId: mark_notification_read_api_v1_notifications__notification_id__patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: notification_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          description: ID сповіщення
+          title: Notification Id
+        description: ID сповіщення
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationReadUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserNotificationOut'
+        '401':
+          description: Немає токена або токен недійсний
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Недостатньо прав або ресурс належить іншому користувачу
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ресурс не знайдено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Помилка валідації вхідних даних
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Сервіс тимчасово недоступний (БД не відповіла вчасно), повторіть
+            пізніше
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v1/slots:
     get:
       tags:
@@ -1957,6 +2088,16 @@ components:
       - Approved
       - Rejected
       title: ModerationStatusEnum
+    NotificationReadUpdate:
+      properties:
+        is_read:
+          type: boolean
+          title: Is Read
+          description: Позначити прочитаним (`true`) або непрочитаним
+          default: true
+      type: object
+      title: NotificationReadUpdate
+      description: Оновлення статусу прочитання сповіщення (D-03).
     Page_AdminUserOut_:
       properties:
         items:
@@ -2032,6 +2173,21 @@ components:
       - items
       - pagination
       title: Page[SlotOut]
+    Page_UserNotificationOut_:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/UserNotificationOut'
+          type: array
+          title: Items
+          description: Елементи поточної сторінки
+        pagination:
+          $ref: '#/components/schemas/PaginationInfo'
+      type: object
+      required:
+      - items
+      - pagination
+      title: Page[UserNotificationOut]
     PaginationInfo:
       properties:
         limit:
@@ -2526,6 +2682,56 @@ components:
       title: UserBlockUpdate
       description: Запит адміністратора на блокування або розблокування користувача
         (US-008, D-03).
+    UserNotificationOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+          description: ID сповіщення
+        booking_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Booking Id
+          description: ID пов'язаного бронювання
+        event_type:
+          $ref: '#/components/schemas/UserNotificationType'
+          description: Тип події сповіщення
+        message_ua:
+          type: string
+          title: Message Ua
+          description: Текст сповіщення українською
+        message_en:
+          type: string
+          title: Message En
+          description: Notification text in English
+        is_read:
+          type: boolean
+          title: Is Read
+          description: Чи прочитано сповіщення
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+          description: Час створення в UTC
+      type: object
+      required:
+      - id
+      - event_type
+      - message_ua
+      - message_en
+      - is_read
+      - created_at
+      title: UserNotificationOut
+      description: Внутрішнє сповіщення клієнта про підтвердження або відхилення бронювання.
+    UserNotificationType:
+      type: string
+      enum:
+      - BookingConfirmed
+      - BookingRejected
+      title: UserNotificationType
     UserOut:
       properties:
         id:
@@ -2583,5 +2789,7 @@ tags:
   description: Приміщення
 - name: bookings
   description: Бронювання слотів
+- name: notifications
+  description: Внутрішні сповіщення користувача про статус бронювань (US-004, TC-010)
 - name: admin
   description: Адміністрування та системний журнал аудиту (FR-013)

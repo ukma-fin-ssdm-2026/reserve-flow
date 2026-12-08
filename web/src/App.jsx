@@ -7,7 +7,9 @@ import BookingList from "./components/BookingList.jsx";
 import RoomManager from "./components/RoomManager.jsx";
 import AdminUsers from "./components/AdminUsers.jsx";
 import AuditLogList from "./components/AuditLogList.jsx";
+import NotificationList from "./components/NotificationList.jsx";
 import LangSwitch from "./components/LangSwitch.jsx";
+import { api } from "./api.js";
 import { getMessages, loadLang, saveLang } from "./i18n.js";
 import { forgetLegacySession, sanitizeUser, sessionFromTokenOut } from "./session.js";
 
@@ -17,12 +19,34 @@ export default function App({ initialSession = null }) {
   const [tab, setTab] = useState(null);
   const [lang, setLang] = useState(loadLang);
   const [authView, setAuthView] = useState("login");
+  const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
     saveLang(lang);
   }, [lang]);
 
   useEffect(forgetLegacySession, []);
+
+  useEffect(() => {
+    if (!session || session.user.role !== "Client") {
+      setUnreadCount(0);
+      return undefined;
+    }
+    let cancelled = false;
+    api
+      .listNotifications(session.access_token, { unread_only: "true", limit: 1 })
+      .then((res) => {
+        if (!cancelled) {
+          setUnreadCount(res.pagination?.total ?? 0);
+        }
+      })
+      .catch(() => {
+        // Лічильник непрочитаних не критичний для рендера навігації
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [session]);
 
   function handleLangChange(nextLang) {
     setLang(saveLang(nextLang));
@@ -80,15 +104,19 @@ export default function App({ initialSession = null }) {
           <strong>Reserve Flow</strong>
         </span>
         <nav>
-          {tabs.map(([key, label]) => (
-            <button
-              key={key}
-              className={key === current ? "tab active" : "tab"}
-              onClick={() => setTab(key)}
-            >
-              {label}
-            </button>
-          ))}
+          {tabs.map(([key, label]) => {
+            const tabLabel =
+              key === "notifications" && unreadCount > 0 ? `${label} (${unreadCount})` : label;
+            return (
+              <button
+                key={key}
+                className={key === current ? "tab active" : "tab"}
+                onClick={() => setTab(key)}
+              >
+                {tabLabel}
+              </button>
+            );
+          })}
         </nav>
         <span className="user">
           <LangSwitch lang={lang} onChange={handleLangChange} />
@@ -103,6 +131,9 @@ export default function App({ initialSession = null }) {
       <main className="container">
         {current === "slots" && <SlotSearch session={session} lang={lang} />}
         {current === "bookings" && <BookingList session={session} lang={lang} />}
+        {current === "notifications" && (
+          <NotificationList session={session} lang={lang} onUnreadChange={setUnreadCount} />
+        )}
         {current === "rooms" && <RoomManager session={session} lang={lang} />}
         {current === "users" && <AdminUsers session={session} lang={lang} />}
         {current === "audit" && <AuditLogList session={session} lang={lang} />}

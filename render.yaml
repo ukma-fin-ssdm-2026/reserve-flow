@@ -35,6 +35,10 @@ services:
         value: "0"
       - key: ENTRA_CLIENT_ID
         sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        value: Reserve Flow <onboarding@resend.dev>
       - key: CORS_ORIGINS
         value: "http://localhost:5173,http://localhost:3000,https://ukma-fin-ssdm-2026.github.io"
 
