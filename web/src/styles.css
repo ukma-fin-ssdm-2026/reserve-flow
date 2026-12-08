@@ -104,6 +104,11 @@ button.secondary {
   color: var(--accent);
 }
 
+.login .divider {
+  margin: 0;
+  text-align: center;
+}
+
 .account {
   max-width: 480px;
 }

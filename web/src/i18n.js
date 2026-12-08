@@ -60,6 +60,12 @@ const DICT = {
     "Signing in… (server may take up to a minute to wake up)",
   ],
   invalidCredentials: ["Неправильний email або пароль", "Invalid email or password"],
+  or: ["або", "or"],
+  microsoftSignIn: ["Увійти через Microsoft (пошта НаУКМА)", "Sign in with Microsoft (NaUKMA email)"],
+  microsoftFailed: [
+    "Не вдалося увійти через Microsoft. Спробуйте ще раз.",
+    "Microsoft sign-in failed. Please try again.",
+  ],
   testAccounts: ["Тестові акаунти:", "Test accounts:"],
   noAccount: ["Немає акаунта?", "No account yet?"],
   toRegister: ["Зареєструватися", "Sign up"],
