@@ -1,7 +1,7 @@
 [project]
 name = "reserve-flow"
 # Версія релізу (SemVer). Має збігатися з API_VERSION у src/api/config.py, CHANGELOG.md і git-тегом vX.Y.Z
-version = "1.1.0"
+version = "1.2.0"
 description = "Reserve Flow — API бронювання приміщень НаУКМА"
 requires-python = ">=3.11"
 
