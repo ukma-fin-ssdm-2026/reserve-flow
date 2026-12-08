@@ -16,7 +16,9 @@ from schemas.common import Page, PaginationParams, page_of, pagination_params
 from schemas.rooms import ModerationStatusEnum, RoomCreate, RoomOut, RoomUpdate
 from services.exceptions import NotRoomOwner, RoomAlreadyExists, RoomNotFound
 from services.rooms import (
+    is_provider_blocked,
     load_rooms_context,
+    provider_not_blocked,
     room_to_out,
     submit_room_request,
     update_room_request,
@@ -33,7 +35,10 @@ router = APIRouter(
 def _visible_rooms_stmt(user: UserOut, status_filter: ModerationStatusEnum | None):
     stmt = select(Room)
     if user.role == Role.CLIENT:
-        return stmt.where(Room.moderation_status == ModerationStatus.APPROVED)
+        # Приміщення заблокованого постачальника заморожені й клієнту не показуються (FR-012).
+        return stmt.where(
+            Room.moderation_status == ModerationStatus.APPROVED, provider_not_blocked()
+        )
     if user.role == Role.PROVIDER:
         stmt = stmt.where(Room.provider_id == UUID(str(user.id)))
     if status_filter is not None:
@@ -50,7 +55,7 @@ def _visible_rooms_stmt(user: UserOut, status_filter: ModerationStatusEnum | Non
         "* `Provider` — власні приміщення в усіх станах модерації (`Pending`, `Approved`, "
         "`Rejected`);\n"
         "* `Admin` — усі приміщення системи;\n"
-        "* `Client` — лише погоджені приміщення (`Approved`)."
+        "* `Client` — лише погоджені приміщення (`Approved`) незаблокованих постачальників."
     ),
     responses=error_responses(401, 422, 503),
 )
@@ -72,8 +77,8 @@ def list_rooms(
             .limit(params.limit)
         ).all()
     )
-    emails, reasons = load_rooms_context(session, rows)
-    return page_of([room_to_out(r, emails, reasons) for r in rows], params, total)
+    emails, reasons, blocked = load_rooms_context(session, rows)
+    return page_of([room_to_out(r, emails, reasons, blocked) for r in rows], params, total)
 
 
 @router.post(
@@ -104,8 +109,8 @@ def create_room_request(
         ) from None
 
     response.headers["Location"] = f"{API_PREFIX}/rooms/{room.id}"
-    emails, reasons = load_rooms_context(session, [room])
-    return room_to_out(room, emails, reasons)
+    emails, reasons, blocked = load_rooms_context(session, [room])
+    return room_to_out(room, emails, reasons, blocked)
 
 
 @router.patch(
@@ -143,8 +148,8 @@ def edit_room_request(
             "У цьому корпусі вже існує приміщення з таким номером",
         ) from None
 
-    emails, reasons = load_rooms_context(session, [room])
-    return room_to_out(room, emails, reasons)
+    emails, reasons, blocked = load_rooms_context(session, [room])
+    return room_to_out(room, emails, reasons, blocked)
 
 
 @router.get(
@@ -168,11 +173,13 @@ def get_room(
     room = session.get(Room, room_uuid)
     if not room:
         raise AppError(status.HTTP_404_NOT_FOUND, ErrorCode.NOT_FOUND, "Кімнату не знайдено")
-    if current_user.role == Role.CLIENT and room.moderation_status != ModerationStatus.APPROVED:
+    if current_user.role == Role.CLIENT and (
+        room.moderation_status != ModerationStatus.APPROVED or is_provider_blocked(session, room)
+    ):
         raise AppError(status.HTTP_404_NOT_FOUND, ErrorCode.NOT_FOUND, "Кімнату не знайдено")
 
-    emails, reasons = load_rooms_context(session, [room])
-    return room_to_out(room, emails, reasons)
+    emails, reasons, blocked = load_rooms_context(session, [room])
+    return room_to_out(room, emails, reasons, blocked)
 
 
 # Використання ШІ: При написанні коду було використано допомогу ШІ Gemini та Claude.

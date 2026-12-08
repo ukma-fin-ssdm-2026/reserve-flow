@@ -1273,7 +1273,7 @@
           "rooms"
         ],
         "summary": "Список приміщень",
-        "description": "Повертає сторінку приміщень відповідно до ролі (FR-002, FR-011):\n\n* `Provider` — власні приміщення в усіх станах модерації (`Pending`, `Approved`, `Rejected`);\n* `Admin` — усі приміщення системи;\n* `Client` — лише погоджені приміщення (`Approved`).",
+        "description": "Повертає сторінку приміщень відповідно до ролі (FR-002, FR-011):\n\n* `Provider` — власні приміщення в усіх станах модерації (`Pending`, `Approved`, `Rejected`);\n* `Admin` — усі приміщення системи;\n* `Client` — лише погоджені приміщення (`Approved`) незаблокованих постачальників.",
         "operationId": "list_rooms_api_v1_rooms_get",
         "security": [
           {
@@ -2040,6 +2040,107 @@
         }
       }
     },
+    "/api/v1/admin/rooms/{room_id}/provider": {
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Призначити приміщенню іншого постачальника",
+        "description": "Змінює відповідального постачальника приміщення (FR-012). Так адміністратор розморожує приміщення заблокованого постачальника: після призначення воно знову з'являється в пошуку й приймає бронювання (якщо погоджене). Наявні бронювання й слоти переходять разом із приміщенням.\n\nНовим постачальником може бути лише незаблокований користувач із роллю `Provider`, інакше `422`. Призначення поточного постачальника нічого не змінює. Зміна записується в журнал аудиту (`RoomProviderChanged`).",
+        "operationId": "reassign_room_provider_request_api_v1_admin_rooms__room_id__provider_patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "ID приміщення",
+              "title": "Room Id"
+            },
+            "description": "ID приміщення"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoomProviderUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Немає токена або токен недійсний",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостатньо прав або ресурс належить іншому користувачу",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс не знайдено",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Помилка валідації вхідних даних",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Сервіс тимчасово недоступний (БД не відповіла вчасно), повторіть пізніше",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/users": {
       "get": {
         "tags": [
@@ -2178,7 +2279,7 @@
           "admin"
         ],
         "summary": "Заблокувати або розблокувати користувача",
-        "description": "Змінює прапорець `is_blocked` облікового запису користувача (US-008, FR-012, D-03). Заблокований користувач миттєво втрачає доступ за наявним токеном (`401`) і не може увійти знову (`403`).\n\nСпроба заблокувати власний акаунт або іншого адміністратора → `403 FORBIDDEN`.",
+        "description": "Змінює прапорець `is_blocked` облікового запису користувача (US-008, FR-012, D-03). Заблокований користувач миттєво втрачає доступ за наявним токеном (`401`) і не може увійти знову (`403`).\n\nСпроба заблокувати власний акаунт або іншого адміністратора → `403 FORBIDDEN`.\n\nБлокування постачальника заморожує його приміщення: вони зникають із пошуку й не приймають нових бронювань, доки адміністратор не призначить іншого постачальника (`PATCH /admin/rooms/{room_id}/provider`) або не розблокує цього. Бронювання `Pending` у цих приміщеннях автоматично відхиляються, клієнти отримують сповіщення; `Confirmed` залишаються чинними (FR-012).",
         "operationId": "update_admin_user_block_api_v1_admin_users__user_id__patch",
         "security": [
           {
@@ -2279,7 +2380,7 @@
           "admin"
         ],
         "summary": "Змінити роль користувача",
-        "description": "Призначає користувачу роль `Client`, `Provider` або `Admin` (FR-001, FR-012). Самостійно обрати роль не можна: кожен новий користувач — клієнт, а постачальника чи адміністратора призначає адміністратор. Зміна фіксується в журналі дій (`UserRoleChanged`), а наявні токени користувача одразу стають недійсними (`401`), тож він входить знову вже з новою роллю.\n\nТа сама роль — без змін і без запису в журнал. Спроба змінити власну роль або роль іншого адміністратора → `403 FORBIDDEN`.",
+        "description": "Призначає користувачу роль `Client`, `Provider` або `Admin` (FR-001, FR-012). Самостійно обрати роль не можна: кожен новий користувач — клієнт, а постачальника чи адміністратора призначає адміністратор. Зміна фіксується в журналі дій (`UserRoleChanged`), а наявні токени користувача одразу стають недійсними (`401`), тож він входить знову вже з новою роллю.\n\nТа сама роль — без змін і без запису в журнал. Спроба змінити власну роль або роль іншого адміністратора → `403 FORBIDDEN`.\n\nПостачальнику, який ще відповідає за приміщення, роль не змінюється → `409 PROVIDER_HAS_ROOMS`: спершу призначте приміщення іншому постачальнику (`PATCH /admin/rooms/{room_id}/provider`, FR-012).",
         "operationId": "update_admin_user_role_api_v1_admin_users__user_id__role_patch",
         "security": [
           {
@@ -2343,6 +2444,16 @@
           },
           "404": {
             "description": "Ресурс не знайдено",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфлікт стану ресурсу",
             "content": {
               "application/json": {
                 "schema": {
@@ -2447,6 +2558,7 @@
           "RoomRequestSubmitted",
           "RoomApproved",
           "RoomRejected",
+          "RoomProviderChanged",
           "UserBlocked",
           "UserUnblocked",
           "UserRoleChanged",
@@ -2861,6 +2973,7 @@
           "INVALID_STATUS_TRANSITION",
           "ACTIVE_BOOKING_NEEDS_CONFIRMATION",
           "ROOM_ALREADY_EXISTS",
+          "PROVIDER_HAS_ROOMS",
           "EMAIL_ALREADY_USED",
           "INVALID_CURRENT_PASSWORD",
           "VALIDATION_ERROR",
@@ -3513,6 +3626,12 @@
             ],
             "title": "Decision Reason",
             "description": "Причина останнього рішення модерації"
+          },
+          "provider_blocked": {
+            "type": "boolean",
+            "title": "Provider Blocked",
+            "description": "Постачальника заблоковано: приміщення заморожене — його немає в пошуку й не можна бронювати, доки адміністратор не призначить іншого постачальника (FR-012)",
+            "default": false
           }
         },
         "type": "object",
@@ -3531,6 +3650,22 @@
         ],
         "title": "RoomOut",
         "description": "Схема виводу для приміщення."
+      },
+      "RoomProviderUpdate": {
+        "properties": {
+          "provider_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Provider Id",
+            "description": "UUID нового відповідального: незаблокований користувач із роллю Provider"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider_id"
+        ],
+        "title": "RoomProviderUpdate",
+        "description": "Запит адміністратора на призначення приміщенню іншого постачальника (FR-012)."
       },
       "RoomUpdate": {
         "properties": {

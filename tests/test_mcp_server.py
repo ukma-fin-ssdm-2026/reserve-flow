@@ -46,6 +46,9 @@ EXPECTED_TOOLS = {
     "list_audit_logs_api_v1_admin_audit_logs_get": "list_audit_logs",
     "list_admin_rooms_api_v1_admin_rooms_get": "list_rooms_for_moderation",
     "moderate_room_request_api_v1_admin_rooms__room_id__patch": "moderate_room",
+    "reassign_room_provider_request_api_v1_admin_rooms__room_id__provider_patch": (
+        "reassign_room_provider"
+    ),
     "list_admin_users_api_v1_admin_users_get": "list_users",
     "update_admin_user_block_api_v1_admin_users__user_id__patch": "set_user_blocked",
     "update_admin_user_role_api_v1_admin_users__user_id__role_patch": "set_user_role",

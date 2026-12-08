@@ -35,6 +35,7 @@
 * **Перевірка стану (Healthcheck):** [https://reserve-flow.onrender.com/api/v1/health](https://reserve-flow.onrender.com/api/v1/health)
 * **Веб-інтерфейс (GitHub Pages → API на Render):** [https://ukma-fin-ssdm-2026.github.io/reserve-flow/app/](https://ukma-fin-ssdm-2026.github.io/reserve-flow/app/) — вхід, пошук і бронювання слотів, заявки постачальника; локальний запуск — [`web/README.md`](web/README.md)
 * **Статична документація OpenAPI (GitHub Pages):** [https://ukma-fin-ssdm-2026.github.io/reserve-flow/](https://ukma-fin-ssdm-2026.github.io/reserve-flow/)
+* **Лише HTTPS (SEC-001):** TLS дає Render, а застосунок за заголовком проксі `X-Forwarded-Proto` перенаправляє http на https (`308`, метод і тіло зберігаються) і додає до відповідей `Strict-Transport-Security` ([`src/api/https_only.py`](src/api/https_only.py)). Локальний http без проксі не змінюється.
 
 ## Запуск API (Локальна розробка)
 
