@@ -161,6 +161,7 @@ def test_admin_block_and_unblock_sends_email_even_if_reminders_disabled(
     assert len(sent) == 1
     assert sent[0]["to"] == "client@ukma.edu.ua"
     assert "заблоковано" in sent[0]["body"].lower()
+    assert "blocked" in sent[0]["body"].lower()
     assert "Спам-заявки" in sent[0]["body"]
 
     r_unblock = client.patch(
@@ -171,6 +172,7 @@ def test_admin_block_and_unblock_sends_email_even_if_reminders_disabled(
     assert r_unblock.status_code == 200
     assert len(sent) == 2
     assert "розблоковано" in sent[1]["body"].lower()
+    assert "unblocked" in sent[1]["body"].lower()
 
 
 # --- Надійність доставки email: невалідна пошта, Resend, SMTP, збій -> NotificationFailed --

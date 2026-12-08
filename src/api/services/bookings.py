@@ -19,6 +19,7 @@ from models import (
     Notification,
     Room,
     TimeSlot,
+    User,
 )
 from services.exceptions import SlotNotFound, SlotUnavailable
 from services.notifications import compute_reminder_time
@@ -127,8 +128,10 @@ def create_booking(
         session.flush()
 
         reminder_time = compute_reminder_time(slot_start, current_time)
+        client = session.get(User, client_id)
+        notifications_allowed = client is None or client.notifications_enabled
 
-        if reminder_time is not None:
+        if reminder_time is not None and notifications_allowed:
             session.add(
                 Notification(
                     booking_id=booking.id,

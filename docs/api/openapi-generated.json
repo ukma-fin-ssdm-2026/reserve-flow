@@ -3886,7 +3886,8 @@
         "type": "string",
         "enum": [
           "BookingConfirmed",
-          "BookingRejected"
+          "BookingRejected",
+          "BookingReminder"
         ],
         "title": "UserNotificationType"
       },

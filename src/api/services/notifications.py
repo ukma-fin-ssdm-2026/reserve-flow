@@ -1,22 +1,27 @@
-"""Сервіс сповіщень: розрахунок нагадувань (FR-014) і внутрішні сповіщення (US-004, TC-010)."""
+"""Сервіс сповіщень: нагадування за N годин (FR-014, US-005) і сповіщення статусу (TC-010)."""
 
 from datetime import datetime, timedelta, timezone
 
-from sqlmodel import Session
+from sqlmodel import Session, select, update
 
 from mocks import KYIV
 from models import (
     Booking,
     BookingStatus,
+    Notification,
+    NotificationStatus,
     Room,
     TimeSlot,
     User,
     UserNotification,
     UserNotificationType,
 )
+from services.email import notify_user_by_email
 
 # FR-014: нагадування за N годин до початку. N у вимогах не визначено — тимчасово 24 год.
 REMINDER_LEAD = timedelta(hours=24)
+
+_ACTIVE_BOOKING_STATUSES = (BookingStatus.PENDING, BookingStatus.CONFIRMED)
 
 _EVENT_FOR_STATUS: dict[BookingStatus, UserNotificationType] = {
     BookingStatus.CONFIRMED: UserNotificationType.BOOKING_CONFIRMED,
@@ -33,9 +38,14 @@ def compute_reminder_time(slot_start: datetime, now: datetime) -> datetime | Non
     return max(reminder, now)
 
 
+def _as_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
 def _to_kyiv(value: datetime) -> datetime:
-    aware = value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
-    return aware.astimezone(KYIV)
+    return _as_utc(value).astimezone(KYIV)
 
 
 def _format_slot_summary(slot: TimeSlot | None, room: Room | None) -> tuple[str, str]:
@@ -89,5 +99,99 @@ def build_booking_decision_notification(
     )
 
 
-# Використання ШІ: функцію внутрішніх сповіщень підготовлено за допомогою ШІ;
+def _should_skip_reminder(
+    booking: Booking | None,
+    slot: TimeSlot | None,
+    client: User | None,
+    now: datetime,
+) -> bool:
+    if booking is None or booking.status not in _ACTIVE_BOOKING_STATUSES:
+        return True
+    if slot is None or _as_utc(slot.start_time) <= now:
+        return True
+    return client is None or client.is_blocked or not client.notifications_enabled
+
+
+def _dispatch_single_reminder(session: Session, reminder: Notification, now: datetime) -> bool:
+    booking = session.get(Booking, reminder.booking_id)
+    slot = session.get(TimeSlot, booking.slot_id) if booking is not None else None
+    client = session.get(User, booking.client_id) if booking is not None else None
+
+    if _should_skip_reminder(booking, slot, client, now):
+        session.delete(reminder)
+        session.commit()
+        return False
+
+    # Compare-and-set гарантує відсутність дублікатів при повторному опитуванні.
+    claimed = session.exec(
+        update(Notification)
+        .where(
+            Notification.id == reminder.id,
+            Notification.status == NotificationStatus.PENDING,
+        )
+        .values(status=NotificationStatus.SENT)
+    ).rowcount
+    if claimed != 1:
+        session.rollback()
+        return False
+
+    room = session.get(Room, slot.room_id)
+    ua_suffix, en_suffix = _format_slot_summary(slot, room)
+    msg_ua = f"Нагадування про майбутнє бронювання{ua_suffix}."
+    msg_en = f"Reminder about your upcoming booking{en_suffix}."
+
+    session.add(
+        UserNotification(
+            user_id=client.id,
+            booking_id=booking.id,
+            event_type=UserNotificationType.BOOKING_REMINDER,
+            message_ua=msg_ua,
+            message_en=msg_en,
+            is_read=False,
+        )
+    )
+    session.commit()
+
+    delivered = notify_user_by_email(
+        session,
+        to_email=client.email,
+        subject="Reserve Flow: нагадування про бронювання / Booking reminder",
+        body=f"{msg_ua}\n\n{msg_en}",
+        entity_id=reminder.id,
+    )
+    if not delivered:
+        db_reminder = session.get(Notification, reminder.id)
+        if db_reminder is not None:
+            db_reminder.status = NotificationStatus.FAILED
+            db_reminder.retry_count += 1
+            session.add(db_reminder)
+            session.commit()
+
+    return True
+
+
+def process_due_reminders(session: Session, now: datetime | None = None) -> int:
+    """Обробляє всі нагадування, час відправки яких уже настав (FR-014, US-005, PERF-002).
+
+    Повертає кількість ініційованих нагадувань.
+    """
+    current_time = _as_utc(now or datetime.now(timezone.utc))
+    due = list(
+        session.exec(
+            select(Notification)
+            .where(
+                Notification.status == NotificationStatus.PENDING,
+                Notification.scheduled_time <= current_time,
+            )
+            .order_by(Notification.scheduled_time, Notification.id)
+        ).all()
+    )
+    dispatched = 0
+    for reminder in due:
+        if _dispatch_single_reminder(session, reminder, current_time):
+            dispatched += 1
+    return dispatched
+
+
+# Використання ШІ: сервіс сповіщень і нагадувань підготовлено за допомогою ШІ;
 # перевірено учасником команди.

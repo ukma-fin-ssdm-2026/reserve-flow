@@ -3,9 +3,14 @@ import { api } from "../api.js";
 import { formatDateTime } from "../format.js";
 import { getMessages, translateErrorWithDetails } from "../i18n.js";
 
+const EVENT_BADGE_CLASSES = {
+  BookingConfirmed: "badge badge-confirmed",
+  BookingRejected: "badge badge-rejected",
+  BookingReminder: "badge badge-pending",
+};
+
 function NotificationRow({ item, lang, t, onMarkRead }) {
-  const isConfirmed = item.event_type === "BookingConfirmed";
-  const badgeClass = isConfirmed ? "badge badge-confirmed" : "badge badge-rejected";
+  const badgeClass = EVENT_BADGE_CLASSES[item.event_type] || "badge";
   const eventLabel = t.notifications.events[item.event_type] || item.event_type;
   const message = lang === "en" ? item.message_en : item.message_ua;
 
