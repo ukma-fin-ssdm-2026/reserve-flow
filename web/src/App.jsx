@@ -11,21 +11,11 @@ import NotificationList from "./components/NotificationList.jsx";
 import LangSwitch from "./components/LangSwitch.jsx";
 import { api } from "./api.js";
 import { getMessages, loadLang, saveLang } from "./i18n.js";
+import { forgetLegacySession, sanitizeUser, sessionFromTokenOut } from "./session.js";
 
-const STORAGE_KEY = "reserve-flow-session";
-
-function loadSession() {
-  try {
-    const session = JSON.parse(sessionStorage.getItem(STORAGE_KEY));
-    // Не відновлюємо прострочений токен
-    return session && session.expires_at > Date.now() ? session : null;
-  } catch {
-    return null;
-  }
-}
-
-export default function App() {
-  const [session, setSession] = useState(loadSession);
+/** initialSession — лише для тестів: сесія без входу через форму. */
+export default function App({ initialSession = null }) {
+  const [session, setSession] = useState(initialSession);
   const [tab, setTab] = useState(null);
   const [lang, setLang] = useState(loadLang);
   const [authView, setAuthView] = useState("login");
@@ -34,6 +24,8 @@ export default function App() {
   useEffect(() => {
     saveLang(lang);
   }, [lang]);
+
+  useEffect(forgetLegacySession, []);
 
   useEffect(() => {
     if (!session || session.user.role !== "Client") {
@@ -60,36 +52,20 @@ export default function App() {
     setLang(saveLang(nextLang));
   }
 
+  /** Невалідна відповідь сервера → помилка, яку покаже форма входу. */
   function handleLogin(tokenOut) {
-    const next = { ...tokenOut, expires_at: Date.now() + tokenOut.expires_in * 1000 };
-    try {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // приватний режим — працюємо без збереження
-    }
-    setSession(next);
+    setSession(sessionFromTokenOut(tokenOut));
     setTab(null);
   }
 
-  /** Після зміни профілю оновлюємо ім'я в шапці й збережену сесію. */
+  /** Після зміни профілю оновлюємо ім'я в шапці. */
   function handleUserUpdate(user) {
-    setSession((prev) => {
-      const next = { ...prev, user };
-      try {
-        sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        // приватний режим — працюємо без збереження
-      }
-      return next;
-    });
+    const clean = sanitizeUser(user);
+    if (!clean) return;
+    setSession((prev) => ({ ...prev, user: clean }));
   }
 
   function handleLogout() {
-    try {
-      sessionStorage.removeItem(STORAGE_KEY);
-    } catch {
-      // ігноруємо
-    }
     setSession(null);
     setAuthView("login");
   }
