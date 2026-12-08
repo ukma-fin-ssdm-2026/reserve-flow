@@ -74,15 +74,18 @@ export default function App({ initialSession = null }) {
 
   if (!session) {
     return (
-      <main className="container">
-        <Login onLogin={handleLogin} lang={lang} onLangChange={handleLangChange} />
-      </main>
+      <div className="login-screen">
+        <main className="container">
+          <Login onLogin={handleLogin} lang={lang} onLangChange={handleLangChange} />
+        </main>
+      </div>
     );
   }
 
   const t = getMessages(lang);
   const tabs = t.tabs[session.user.role];
   const current = tab || tabs[0][0];
+  const currentLabel = (tabs.find(([key]) => key === current) || tabs[0])[1];
 
   return (
     <>
@@ -117,6 +120,7 @@ export default function App({ initialSession = null }) {
         </span>
       </header>
       <main className="container">
+        <h1 className="page-title">{currentLabel}</h1>
         {current === "slots" && <SlotSearch session={session} lang={lang} />}
         {current === "bookings" && <BookingList session={session} lang={lang} />}
         {current === "notifications" && (
