@@ -1,11 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import {
-  STORAGE_KEY,
-  loadSession,
-  sanitizeSession,
-  saveSession,
-  sessionFromTokenOut,
-} from "./session.js";
+import { forgetLegacySession, sanitizeSession, sessionFromTokenOut } from "./session.js";
 
 const USER = {
   id: "11111111-1111-4111-8111-111111111111",
@@ -39,17 +33,12 @@ describe("session", () => {
     expect(() => sessionFromTokenOut(tokenOut)).toThrow();
   });
 
-  it("зберігає й відновлює сесію, але не прострочену", () => {
-    saveSession(sessionFromTokenOut(TOKEN_OUT, 0));
+  it("ігнорує некоректні дані й прибирає сесію, збережену версією 1.1.0", () => {
+    sessionStorage.setItem("reserve-flow-session", JSON.stringify(TOKEN_OUT));
 
-    expect(loadSession(1000)?.user.email).toBe("client@ukma.edu.ua");
-    expect(loadSession(1_800_001)).toBeNull();
-  });
+    forgetLegacySession();
 
-  it("ігнорує підмінений вміст сховища", () => {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ access_token: "x", expires_at: 9e15 }));
-
-    expect(loadSession()).toBeNull();
+    expect(sessionStorage.getItem("reserve-flow-session")).toBeNull();
     expect(sanitizeSession("garbage")).toBeNull();
   });
 });

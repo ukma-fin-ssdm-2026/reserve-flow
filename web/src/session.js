@@ -1,9 +1,10 @@
-// Сесія користувача в sessionStorage (JWT + профіль).
-// У сховище потрапляє не відповідь сервера як є, а перевірена копія лише відомих полів
-// з очікуваними типами (Sonar jssecurity:S8475 — Browser Storage Poisoning): навіть
-// підмінена відповідь API не запише в сховище довільні дані.
+// Сесія користувача (JWT + профіль) живе лише в пам'яті сторінки (стан React), а не в
+// sessionStorage: відповідь сервера не потрапляє в сховище браузера (Sonar jssecurity:S8475 —
+// Browser Storage Poisoning; OWASP не радить тримати токени у Web Storage). Ціна — після
+// оновлення сторінки треба увійти знову. Відповідь API перед використанням перевіряється:
+// беруться лише відомі поля з очікуваними типами.
 
-export const STORAGE_KEY = "reserve-flow-session";
+const LEGACY_STORAGE_KEY = "reserve-flow-session";
 
 const JWT_RE = /^[\w-]+\.[\w-]+\.[\w-]+$/;
 const ROLES = ["Client", "Provider", "Admin"];
@@ -52,31 +53,12 @@ export function sessionFromTokenOut(tokenOut, now = Date.now()) {
   return session;
 }
 
-export function saveSession(session) {
-  const clean = sanitizeSession(session);
-  if (!clean) return;
+/** Прибирає сесію, яку зберігали у sessionStorage версії до 1.2.0. */
+export function forgetLegacySession() {
   try {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(clean));
+    sessionStorage.removeItem(LEGACY_STORAGE_KEY);
   } catch {
-    // приватний режим — працюємо без збереження
-  }
-}
-
-/** Збережена сесія, якщо вона валідна й не прострочена. */
-export function loadSession(now = Date.now()) {
-  try {
-    const session = sanitizeSession(JSON.parse(sessionStorage.getItem(STORAGE_KEY)));
-    return session && session.expires_at > now ? session : null;
-  } catch {
-    return null;
-  }
-}
-
-export function clearSession() {
-  try {
-    sessionStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // ігноруємо
+    // приватний режим — нічого не зберігалось
   }
 }
 

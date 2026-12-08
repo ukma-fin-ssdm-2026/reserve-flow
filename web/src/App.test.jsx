@@ -34,14 +34,12 @@ describe("App language switch (FR-004, TC-021)", () => {
 
   it("перекладає навігацію, фільтри та роль після входу користувача", () => {
     const session = {
-      access_token: "header.payload.signature",
+      access_token: "jwt",
       expires_in: 1800,
       expires_at: Date.now() + 1800_000,
-      user: { id: "u-client", email: "client@ukma.edu.ua", full_name: "Test Client", role: "Client" },
+      user: { full_name: "Test Client", role: "Client" },
     };
-    sessionStorage.setItem("reserve-flow-session", JSON.stringify(session));
-
-    render(<App />);
+    render(<App initialSession={session} />);
 
     expect(screen.getByRole("button", { name: "Пошук і бронювання" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Мої бронювання" })).toBeTruthy();
@@ -88,14 +86,12 @@ describe("App language switch (FR-004, TC-021)", () => {
     );
 
     const adminSession = {
-      access_token: "header.payload.signature",
+      access_token: "jwt",
       expires_in: 1800,
       expires_at: Date.now() + 1800_000,
-      user: { id: "u-admin", email: "admin@ukma.edu.ua", full_name: "Test Admin", role: "Admin" },
+      user: { full_name: "Test Admin", role: "Admin" },
     };
-    sessionStorage.setItem("reserve-flow-session", JSON.stringify(adminSession));
-
-    render(<App />);
+    render(<App initialSession={adminSession} />);
 
     const auditTab = screen.getByRole("button", { name: "Журнал дій" });
     expect(auditTab).toBeTruthy();
@@ -156,17 +152,14 @@ describe("App language switch (FR-004, TC-021)", () => {
       })
     );
 
-    sessionStorage.setItem(
-      "reserve-flow-session",
-      JSON.stringify({
-        access_token: "header.payload.signature",
-        expires_in: 1800,
-        expires_at: Date.now() + 1800_000,
-        user: { id: "u-provider", email: "provider@ukma.edu.ua", full_name: "Test Provider", role: "Provider" },
-      })
-    );
+    const initialSession = {
+      access_token: "jwt",
+      expires_in: 1800,
+      expires_at: Date.now() + 1800_000,
+      user: { full_name: "Test Provider", role: "Provider" },
+    };
 
-    render(<App />);
+    render(<App initialSession={initialSession} />);
     fireEvent.click(screen.getByRole("button", { name: "Мої приміщення" }));
 
     expect(await screen.findByText("Приміщень за цим фільтром немає.")).toBeTruthy();
@@ -229,17 +222,14 @@ describe("App language switch (FR-004, TC-021)", () => {
       })
     );
 
-    sessionStorage.setItem(
-      "reserve-flow-session",
-      JSON.stringify({
-        access_token: "header.payload.signature",
-        expires_in: 1800,
-        expires_at: Date.now() + 1800_000,
-        user: { id: "u-admin", email: "admin@ukma.edu.ua", full_name: "Test Admin", role: "Admin" },
-      })
-    );
+    const initialSession = {
+      access_token: "jwt",
+      expires_in: 1800,
+      expires_at: Date.now() + 1800_000,
+      user: { full_name: "Test Admin", role: "Admin" },
+    };
 
-    render(<App />);
+    render(<App initialSession={initialSession} />);
     fireEvent.click(screen.getByRole("button", { name: "Модерація приміщень" }));
 
     expect(await screen.findByText("Аудиторія 4-305")).toBeTruthy();
@@ -303,17 +293,14 @@ describe("App language switch (FR-004, TC-021)", () => {
       })
     );
 
-    sessionStorage.setItem(
-      "reserve-flow-session",
-      JSON.stringify({
-        access_token: "header.payload.signature",
-        expires_in: 1800,
-        expires_at: Date.now() + 1800_000,
-        user: { id: "u-admin", email: "admin@ukma.edu.ua", full_name: "Test Admin", role: "Admin" },
-      })
-    );
+    const initialSession = {
+      access_token: "jwt",
+      expires_in: 1800,
+      expires_at: Date.now() + 1800_000,
+      user: { full_name: "Test Admin", role: "Admin" },
+    };
 
-    render(<App />);
+    render(<App initialSession={initialSession} />);
     fireEvent.click(screen.getByRole("button", { name: "Користувачі" }));
 
     expect(await screen.findByText("Тестовий Клієнт")).toBeTruthy();
