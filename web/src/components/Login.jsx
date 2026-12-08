@@ -9,7 +9,7 @@ import LangSwitch from "./LangSwitch.jsx";
  * Якщо на сервері ввімкнено вхід через Microsoft (FR-001), додається кнопка входу
  * корпоративним акаунтом НаУКМА; після повернення з Microsoft токен обмінюється на JWT.
  */
-export default function Login({ onLogin, onShowRegister, lang = "uk", onLangChange }) {
+export default function Login({ onLogin, lang = "uk", onLangChange }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -108,14 +108,7 @@ export default function Login({ onLogin, onShowRegister, lang = "uk", onLangChan
         {t.testAccounts} <code>client@ukma.edu.ua</code>, <code>provider@ukma.edu.ua</code>,{" "}
         <code>admin@ukma.edu.ua</code>
       </p>
-      {onShowRegister && (
-        <p className="hint">
-          {t.noAccount}{" "}
-          <button type="button" className="link" onClick={onShowRegister}>
-            {t.toRegister}
-          </button>
-        </p>
-      )}
+      {microsoft && <p className="hint">{t.newAccountHint}</p>}
     </form>
   );
 }
