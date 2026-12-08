@@ -1,33 +1,101 @@
+/* Шрифт Fixel (MacPaw, SIL Open Font License 1.1 — див. assets/fonts/OFL.txt).
+   Fixel Text — основний текст, Fixel Display — заголовки й назва сервісу. */
+@font-face {
+  font-family: "Fixel Text";
+  src: url("./assets/fonts/FixelText-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Fixel Text";
+  src: url("./assets/fonts/FixelText-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Fixel Text";
+  src: url("./assets/fonts/FixelText-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Fixel Text";
+  src: url("./assets/fonts/FixelText-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Fixel Display";
+  src: url("./assets/fonts/FixelDisplay-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Fixel Display";
+  src: url("./assets/fonts/FixelDisplay-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Палітра за зразком: нейтральні сірі, чорні «пігулки»-кнопки, темна шапка з іконками */
 :root {
-  --bg: #f5f6f8;
+  --bg: #ffffff;
   --card: #ffffff;
-  --text: #1d2230;
-  --muted: #667085;
-  --accent: #1f5fbf;
+  --surface: #eeeff1;
+  --text: #2b2b2e;
+  --muted: #6b6b72;
+  --accent: #000000;
   --accent-text: #ffffff;
-  --border: #d9dde5;
+  --border: #e2e3e7;
   --error: #b42318;
   --ok: #067647;
   --warn: #b54708;
-  --accent-soft: #e8f0fc;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --accent-soft: #eeeff1;
+  --secondary-bg: #e4e5e8;
+  --secondary-hover: #d8d9dd;
+  --shadow: 0 2px 10px rgba(20, 20, 30, 0.06);
+  /* Темна шапка й фон входу (Figma: «Редизайн/Dark/*») — однакові в обох темах */
+  --dark-bg: #2b2b2e;
+  --dark-text: #ffffff;
+  --dark-muted: #b9bac0;
+  --dark-control: #3a3a3e;
+  --dark-border: #45464b;
+  --font-text: "Fixel Text", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Fixel Display", "Fixel Text", system-ui, -apple-system, "Segoe UI", Roboto,
+    sans-serif;
+  font-family: var(--font-text);
   color: var(--text);
   background: var(--bg);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #12151c;
-    --card: #1b1f29;
-    --text: #e6e8ee;
-    --muted: #9aa3b5;
-    --accent: #5b9bff;
-    --accent-text: #0b1220;
-    --border: #2c3240;
+    --bg: #15161a;
+    --card: #1d1e23;
+    --surface: #24252b;
+    --text: #ececef;
+    --muted: #a3a3ab;
+    --accent: #ececef;
+    --accent-text: #15161a;
+    --border: #2e3036;
     --error: #ff7b72;
     --ok: #4ade80;
     --warn: #fbbf24;
-    --accent-soft: #1c2a44;
+    --accent-soft: #26272d;
+    --secondary-bg: #2a2b31;
+    --secondary-hover: #34353c;
+    --shadow: none;
   }
 }
 
@@ -40,36 +108,73 @@ body {
   background: var(--bg);
 }
 
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+}
+
 .container {
-  max-width: 960px;
+  max-width: 1040px;
   margin: 0 auto;
-  padding: 16px;
+  padding: 32px 24px;
+}
+
+.page-title {
+  margin: 8px 0 24px;
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 .card {
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 16px;
-  margin-bottom: 16px;
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  padding: 20px 24px;
+  margin-bottom: 20px;
+}
+
+/* Екран входу: темне тло з іконками, біла картка по центру */
+.login-screen {
+  min-height: 100vh;
+  background: var(--dark-bg) url("./assets/bg/login-icons.svg") center / cover no-repeat;
+}
+
+.login-screen .container {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 24px;
+  padding-bottom: 24px;
+}
+
+.login-screen .login {
+  width: 100%;
+  margin: 0;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.35);
 }
 
 .login {
-  max-width: 380px;
+  max-width: 440px;
   margin: 10vh auto;
+  padding: 28px 32px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 
 .login h1 {
   margin: 0;
+  font-size: 24px;
 }
 
 label {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   font-size: 14px;
   color: var(--muted);
 }
@@ -77,57 +182,100 @@ label {
 label.check {
   flex-direction: row;
   align-items: center;
+  gap: 8px;
 }
 
 input,
 select {
   font: inherit;
   color: var(--text);
-  background: var(--bg);
+  background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 8px;
+  border-radius: 12px;
+  padding: 10px 14px;
 }
 
+input:not([type="checkbox"]),
+select {
+  height: 44px;
+}
+
+input:focus,
+select:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+input[type="checkbox"] {
+  accent-color: var(--accent);
+  width: 16px;
+  height: 16px;
+}
+
+/* Кнопки-«пігулки»: основна темна, вторинна сіра */
 button {
   font: inherit;
+  font-weight: 600;
   cursor: pointer;
   border: 1px solid var(--accent);
   background: var(--accent);
   color: var(--accent-text);
-  border-radius: 6px;
-  padding: 8px 14px;
+  border-radius: 999px;
+  padding: 10px 22px;
+}
+
+button:hover:not(:disabled) {
+  filter: brightness(1.15);
 }
 
 button.secondary {
-  background: transparent;
-  color: var(--accent);
+  background: var(--secondary-bg);
+  border-color: var(--secondary-bg);
+  color: var(--text);
+}
+
+button.secondary:hover:not(:disabled) {
+  filter: none;
+  background: var(--secondary-hover);
+  border-color: var(--secondary-hover);
 }
 
 .login .divider {
   margin: 0;
-  text-align: center;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.login .divider::before,
+.login .divider::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--border);
 }
 
 .account {
-  max-width: 480px;
+  max-width: 520px;
+  margin: 0 auto;
 }
 
 .form-stack {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 
 .form-stack h2 {
-  margin: 0;
-  font-size: 18px;
+  margin: 0 0 4px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 20px;
 }
 
 .account-info {
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: 4px 12px;
+  gap: 6px 16px;
   margin: 0;
   font-size: 14px;
 }
@@ -143,65 +291,123 @@ button.secondary {
 button.link {
   background: none;
   border: none;
+  border-radius: 0;
   padding: 0;
-  color: var(--accent);
+  color: var(--text);
+  font-weight: 500;
   text-decoration: underline;
   font-size: inherit;
 }
 
 button:disabled {
-  opacity: 0.6;
+  opacity: 0.5;
   cursor: default;
 }
 
+/* Шапка: темна смуга з іконками, білі текстові вкладки з підкресленням активної */
 .topbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 16px 24px;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 16px;
-  background: var(--card);
-  border-bottom: 1px solid var(--border);
+  padding: 16px 40px;
+  background: var(--dark-bg) url("./assets/bg/header-icons.svg") center / cover no-repeat;
+  color: var(--dark-text);
 }
 
 .topbar nav {
   display: flex;
-  gap: 8px;
+  gap: 4px;
   flex-wrap: wrap;
 }
 
 .tab {
   background: transparent;
-  color: var(--text);
-  border-color: transparent;
+  color: var(--dark-muted);
+  border: none;
+  border-radius: 0;
+  border-bottom: 3px solid transparent;
+  padding: 8px 10px;
+  font-weight: 500;
 }
 
-.tab.active {
-  border-color: var(--accent);
-  color: var(--accent);
+.tab:hover:not(:disabled) {
+  filter: none;
+  color: var(--dark-text);
+  border-bottom-color: var(--dark-border);
+}
+
+.tab.active,
+.tab.active:hover:not(:disabled) {
+  border-bottom-color: var(--dark-text);
+  color: var(--dark-text);
+  font-weight: 700;
 }
 
 .user {
   display: flex;
-  gap: 8px;
+  gap: 12px;
   align-items: center;
-  color: var(--muted);
+  color: var(--dark-muted);
   font-size: 14px;
+}
+
+.user > button {
+  background: var(--dark-control);
+  border-color: var(--dark-border);
+  color: var(--dark-text);
+  padding: 8px 18px;
+}
+
+.user > button:hover:not(:disabled) {
+  filter: brightness(1.25);
+}
+
+/* Перемикач мови в темній шапці */
+.topbar .lang-switch {
+  background: var(--dark-control);
+  border-color: var(--dark-border);
+}
+
+.topbar .lang-btn {
+  color: var(--dark-muted);
+}
+
+.topbar .lang-btn:hover:not(:disabled) {
+  color: var(--dark-text);
+}
+
+.topbar .lang-btn.active,
+.topbar .lang-btn.active:hover:not(:disabled) {
+  background: var(--dark-text);
+  color: var(--dark-bg);
+}
+
+/* Логотип у шапці: білий квадрат, темне «RF» */
+.topbar .logo {
+  background: var(--dark-text);
+  color: var(--dark-bg);
 }
 
 .filters {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 14px;
   align-items: end;
+}
+
+/* «Знайти» — в останній колонці, праворуч */
+.filters > button[type="submit"] {
+  grid-column: -2 / -1;
 }
 
 .toolbar {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 14px;
   align-items: end;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
 .list {
@@ -216,8 +422,12 @@ button:disabled {
   gap: 12px;
   justify-content: space-between;
   align-items: center;
-  padding: 12px 0;
+  padding: 16px 8px;
   border-bottom: 1px solid var(--border);
+}
+
+.list li:last-child {
+  border-bottom: none;
 }
 
 .actions,
@@ -225,6 +435,11 @@ button:disabled {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+  align-items: flex-end;
+}
+
+label.inline {
+  align-items: flex-start;
 }
 
 .muted {
@@ -240,51 +455,74 @@ button:disabled {
   color: var(--ok);
 }
 
+/* Бейджі: м'які заливки-«чипи» */
 .badge {
   white-space: nowrap;
   font-size: 12px;
+  font-weight: 500;
   border-radius: 999px;
-  padding: 2px 8px;
-  border: 1px solid var(--border);
+  padding: 3px 10px;
+  border: none;
+  background: var(--secondary-bg);
+  color: var(--text);
 }
 
 .badge-confirmed {
   color: var(--ok);
-  border-color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 12%, transparent);
 }
 
 .badge-rejected,
 .badge-cancelled {
   color: var(--error);
-  border-color: var(--error);
+  background: color-mix(in srgb, var(--error) 12%, transparent);
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
+}
+
+.topbar .brand strong {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
 }
 
 .logo {
   display: inline-grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
   background: var(--accent);
   color: var(--accent-text);
+  font-family: var(--font-display);
   font-weight: 700;
-  font-size: 14px;
+  font-style: italic;
+  font-size: 15px;
 }
 
 .login .logo {
-  width: 44px;
-  height: 44px;
-  font-size: 18px;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  font-size: 19px;
 }
 
 .login .brand p {
   margin: 2px 0 0;
+}
+
+.login-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  padding-bottom: 18px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--border);
 }
 
 .hint {
@@ -297,76 +535,78 @@ button:disabled {
 code {
   font-size: 12px;
   background: var(--accent-soft);
-  border-radius: 4px;
-  padding: 1px 4px;
+  border-radius: 6px;
+  padding: 2px 6px;
 }
 
 .day + .day {
-  margin-top: 8px;
+  margin-top: 12px;
 }
 
+/* Заголовок дня — сіра смуга, як шапка картки у зразку */
 .day-heading {
   margin: 12px 0 0;
-  padding: 6px 10px;
-  font-size: 14px;
+  padding: 10px 14px;
+  font-size: 15px;
   font-weight: 600;
-  color: var(--accent);
-  background: var(--accent-soft);
-  border-radius: 6px;
+  color: var(--text);
+  background: var(--surface);
+  border-radius: 10px;
 }
 
 .time {
-  font-variant-numeric: tabular-nums;
   font-size: 17px;
+  font-weight: 700;
 }
 
 .list li:hover {
-  background: color-mix(in srgb, var(--accent-soft) 40%, transparent);
+  background: color-mix(in srgb, var(--accent-soft) 60%, transparent);
 }
 
 .badge-pending {
   color: var(--warn);
-  border-color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
 }
 
 .when {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 10px;
+  gap: 4px 12px;
   align-items: baseline;
   margin-bottom: 4px;
 }
 
 .purpose {
-  font-weight: 500;
-}
-
-.login-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 8px;
+  font-weight: 600;
 }
 
 .lang-switch {
   display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 6px;
-  overflow: hidden;
+  border-radius: 999px;
   flex-shrink: 0;
 }
 
 .lang-btn {
   border: none;
-  border-radius: 0;
+  border-radius: 999px;
   background: transparent;
   color: var(--muted);
-  padding: 4px 8px;
+  padding: 4px 10px;
   font-size: 12px;
   font-weight: 600;
 }
 
-.lang-btn.active {
+.lang-btn:hover:not(:disabled) {
+  filter: none;
+  color: var(--text);
+}
+
+.lang-btn.active,
+.lang-btn.active:hover:not(:disabled) {
   background: var(--accent);
   color: var(--accent-text);
 }
@@ -374,30 +614,45 @@ code {
 /* Телефон: компактна шапка, вкладки окремим рядком, дія праворуч від слота */
 @media (max-width: 600px) {
   .container {
-    padding: 12px;
+    padding: 16px 12px;
+  }
+
+  .page-title {
+    margin: 4px 0 16px;
+    font-size: 24px;
   }
 
   .card {
-    padding: 12px;
+    padding: 14px;
+  }
+
+  .login {
+    padding: 20px;
   }
 
   .topbar {
     display: grid;
     grid-template-columns: 1fr auto;
     gap: 8px;
-    padding: 10px 12px;
+    padding: 10px 12px 0;
+  }
+
+  .topbar .brand strong {
+    font-size: 18px;
   }
 
   .topbar nav {
     grid-column: 1 / -1;
     grid-row: 2;
     flex-wrap: nowrap;
+    overflow-x: auto;
   }
 
   .topbar nav .tab {
     flex: 1;
-    padding: 6px 8px;
+    padding: 8px 6px;
     font-size: 14px;
+    white-space: nowrap;
   }
 
   .user-name {
@@ -421,6 +676,7 @@ code {
   .list li {
     flex-wrap: nowrap;
     gap: 8px;
+    padding: 14px 4px;
   }
 
   .list li > div:first-child {
@@ -428,7 +684,7 @@ code {
   }
 
   .list li button {
-    padding: 6px 10px;
+    padding: 7px 12px;
     font-size: 14px;
     white-space: nowrap;
   }
