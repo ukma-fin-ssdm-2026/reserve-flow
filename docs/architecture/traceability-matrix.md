@@ -31,6 +31,7 @@
 | FR-014 | Нагадування за N годин | Notification Scheduler, PostgreSQL, External Email Gateway | Окремий процес APScheduler опитує таблицю `Notification` кожні 30 с; пропускає користувачів з `notifications_enabled = false` | TC-013, TC-015, PT-002 |
 | FR-015 | Логування помилок доставки та retry | Notification Scheduler, Audit Log Service, External Email Gateway, PostgreSQL | `Notification.status` і `retry_count`; кожна помилка записується в `AuditLog` | TC-014, RT-002 |
 | FR-016 | Клієнт не має двох активних бронювань, що перетинаються в часі | Booking APIRouter, Booking Engine Service, PostgreSQL | У тій самій транзакції, що й FR-006, Booking Engine вибирає активні бронювання клієнта і перевіряє перетин `services/validators.slots_overlap`; при перетині — `409 CLIENT_SCHEDULE_CONFLICT` (додано в Лаб 7) | TP-12 і тести API (див. `rtm.md`) |
+| FR-017 | Керування власним акаунтом | Web SPA, Auth APIRouter, User & Auth Service, PostgreSQL | `PATCH /auth/me` змінює лише `full_name` і `notifications_enabled`; `POST /auth/me/password` перевіряє поточний пароль (bcrypt) і правила надійності нового | TC-031, TC-032, TC-033 |
 
 ### 1.2 Нефункціональні вимоги
 
@@ -48,17 +49,17 @@
 
 | Компонент | Шар | Вимоги |
 |---|---|---|
-| Web SPA | Клієнт | FR-001, FR-003, FR-004, FR-005, SEC-001 |
-| Auth APIRouter | API | FR-001, FR-002, SEC-001 |
+| Web SPA | Клієнт | FR-001, FR-003, FR-004, FR-005, FR-017, SEC-001 |
+| Auth APIRouter | API | FR-001, FR-002, FR-017, SEC-001 |
 | Room APIRouter | API | FR-002, FR-003, FR-008, FR-009, FR-011, PERF-001, SEC-001 |
 | Booking APIRouter | API | FR-002, FR-005, FR-007, FR-010, FR-016, SEC-001 |
 | Admin APIRouter | API | FR-002, FR-011, FR-012, FR-013, SEC-001 |
-| User & Auth Service | Домен | FR-001, FR-002, FR-012, SEC-001 |
+| User & Auth Service | Домен | FR-001, FR-002, FR-012, FR-017, SEC-001 |
 | Room Management Service | Домен | FR-003, FR-005, FR-008, FR-009, FR-011, FR-012, FR-013, PERF-001 |
 | Booking Engine Service | Домен | FR-005, FR-006, FR-007, FR-010, FR-013, FR-016, REL-001 |
 | Audit Log Service | Домен | FR-007, FR-013, FR-015, REL-002 |
 | Notification Scheduler | Фоновий процес | FR-014, FR-015, PERF-002, REL-002 |
-| PostgreSQL | Дані | FR-001, FR-003–FR-016, PERF-001, PERF-002, SEC-001, REL-001, REL-002 |
+| PostgreSQL | Дані | FR-001, FR-003–FR-017, PERF-001, PERF-002, SEC-001, REL-001, REL-002 |
 | External Email Gateway | Зовнішній | FR-014, FR-015, REL-002 |
 
 ---

@@ -29,6 +29,49 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HealthOut'
+  /api/v1/auth/register:
+    post:
+      tags:
+      - auth
+      summary: Зареєструватися
+      description: 'Створює обліковий запис клієнта (`Client`, за замовчуванням) або
+        постачальника (`Provider`) і одразу повертає JWT — окремо входити не потрібно.
+        Дозволена лише корпоративна пошта домену `@ukma.edu.ua`. Зареєструватися адміністратором
+        не можна.
+
+
+        Пароль: щонайменше 8 символів, хоча б одна літера й одна цифра, не більше
+        72 байтів у UTF-8. Зберігається лише bcrypt-хеш.
+
+
+        Email уже зайнятий (без урахування регістру) → `409 EMAIL_ALREADY_USED`; слабкий
+        пароль, некоректний email, ім''я чи роль → `422 VALIDATION_ERROR`.'
+      operationId: register_api_v1_auth_register_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenOut'
+        '409':
+          description: Конфлікт стану ресурсу
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Помилка валідації вхідних даних
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v1/auth/token:
     post:
       tags:
@@ -98,6 +141,88 @@ paths:
                 $ref: '#/components/schemas/UserOut'
         '401':
           description: Немає токена або токен недійсний
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - HTTPBearer: []
+    patch:
+      tags:
+      - auth
+      summary: Змінити свій профіль
+      description: 'Змінює ім''я (`full_name`) та / або налаштування нагадувань (`notifications_enabled`,
+        FR-014) поточного користувача. Передайте лише поля, які треба змінити; хоча
+        б одне обов''язкове.
+
+
+        Email і роль змінити не можна. Некоректні дані → `422 VALIDATION_ERROR`.'
+      operationId: patch_me_api_v1_auth_me_patch
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileUpdate'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserOut'
+        '401':
+          description: Немає токена або токен недійсний
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Помилка валідації вхідних даних
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - HTTPBearer: []
+  /api/v1/auth/me/password:
+    post:
+      tags:
+      - auth
+      summary: Змінити пароль
+      description: 'Змінює пароль поточного користувача після перевірки поточного
+        пароля.
+
+
+        Невірний поточний пароль → `400 INVALID_CURRENT_PASSWORD`; новий пароль не
+        відповідає правилам → `422 VALIDATION_ERROR`.
+
+
+        Уже видані токени діють до кінця строку (`ACCESS_TOKEN_EXPIRE_MINUTES`).'
+      operationId: post_my_password_api_v1_auth_me_password_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordChange'
+        required: true
+      responses:
+        '204':
+          description: Successful Response
+        '400':
+          description: Некоректний запит
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Немає токена або токен недійсний
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Помилка валідації вхідних даних
           content:
             application/json:
               schema:
@@ -598,7 +723,206 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/rooms:
+    get:
+      tags:
+      - rooms
+      summary: Список приміщень
+      description: 'Повертає сторінку приміщень відповідно до ролі (FR-002, FR-011):
+
+
+        * `Provider` — власні приміщення в усіх станах модерації (`Pending`, `Approved`,
+        `Rejected`);
+
+        * `Admin` — усі приміщення системи;
+
+        * `Client` — лише погоджені приміщення (`Approved`).'
+      operationId: list_rooms_api_v1_rooms_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/ModerationStatusEnum'
+          - type: 'null'
+          description: Фільтр за статусом модерації
+          title: Status
+        description: Фільтр за статусом модерації
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          description: Скільки елементів повернути (1–100)
+          default: 20
+          title: Limit
+        description: Скільки елементів повернути (1–100)
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          description: Скільки елементів пропустити від початку
+          default: 0
+          title: Offset
+        description: Скільки елементів пропустити від початку
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_RoomOut_'
+        '401':
+          description: Немає токена або токен недійсний
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Помилка валідації вхідних даних
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Сервіс тимчасово недоступний (БД не відповіла вчасно), повторіть
+            пізніше
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags:
+      - rooms
+      summary: Подати запит на додавання приміщення
+      description: Створює нове приміщення постачальника зі статусом `Pending` і відправляє
+        його на модерацію адміністратору (FR-011, US-001). До погодження адміністратором
+        приміщення не публікується в пошуку слотів.
+      operationId: create_room_request_api_v1_rooms_post
+      security:
+      - HTTPBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoomCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoomOut'
+        '401':
+          description: Немає токена або токен недійсний
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Недостатньо прав або ресурс належить іншому користувачу
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Конфлікт стану ресурсу
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Помилка валідації вхідних даних
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Сервіс тимчасово недоступний (БД не відповіла вчасно), повторіть
+            пізніше
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v1/rooms/{room_id}:
+    patch:
+      tags:
+      - rooms
+      summary: Подати запит на редагування приміщення
+      description: Оновлює дані власного приміщення постачальника і переводить його
+        в статус `Pending` для повторної модерації адміністратором до публікації змін
+        (FR-011).
+      operationId: edit_room_request_api_v1_rooms__room_id__patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: room_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          description: ID приміщення
+          title: Room Id
+        description: ID приміщення
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoomUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoomOut'
+        '401':
+          description: Немає токена або токен недійсний
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Недостатньо прав або ресурс належить іншому користувачу
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ресурс не знайдено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Конфлікт стану ресурсу
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Помилка валідації вхідних даних
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Сервіс тимчасово недоступний (БД не відповіла вчасно), повторіть
+            пізніше
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     get:
       tags:
       - rooms
@@ -647,8 +971,353 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/admin/audit-logs:
+    get:
+      tags:
+      - admin
+      summary: Переглянути системний журнал аудиту
+      description: 'Повертає сторінку записів системного журналу аудиту за спаданням
+        часу (найновіші події першими, FR-013, US-002). Доступно лише для ролі `Admin`.
+
+
+        Усі фільтри необов''язкові й виконуються на рівні SQL:
+
+        * `action` — тип дії (`BookingCreated`, `BookingConfirmed`, `BookingRejected`,
+        `BookingCancelled`, `SlotStatusChanged` тощо);
+
+        * `user_id` — ID користувача, який виконав дію;
+
+        * `entity_type` — тип об''єкта (`Booking`, `TimeSlot`, `Room`, `User`, `Notification`);
+
+        * `entity_id` — ID конкретного об''єкта.'
+      operationId: list_audit_logs_api_v1_admin_audit_logs_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: action
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/AuditAction'
+          - type: 'null'
+          description: Фільтр за типом дії
+          title: Action
+        description: Фільтр за типом дії
+      - name: user_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          description: Фільтр за ID користувача-ініціатора
+          title: User Id
+        description: Фільтр за ID користувача-ініціатора
+      - name: entity_type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/EntityType'
+          - type: 'null'
+          description: Фільтр за типом сутності
+          title: Entity Type
+        description: Фільтр за типом сутності
+      - name: entity_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          description: Фільтр за ID сутності
+          title: Entity Id
+        description: Фільтр за ID сутності
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          description: Скільки елементів повернути (1–100)
+          default: 20
+          title: Limit
+        description: Скільки елементів повернути (1–100)
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          description: Скільки елементів пропустити від початку
+          default: 0
+          title: Offset
+        description: Скільки елементів пропустити від початку
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_AuditLogOut_'
+        '401':
+          description: Немає токена або токен недійсний
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Недостатньо прав або ресурс належить іншому користувачу
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Помилка валідації вхідних даних
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Сервіс тимчасово недоступний (БД не відповіла вчасно), повторіть
+            пізніше
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/admin/rooms:
+    get:
+      tags:
+      - admin
+      summary: Список приміщень для модерації
+      description: Повертає приміщення усіх постачальників для адміністрування й модерації
+        (FR-011, US-001). За замовчуванням запити у статусі `Pending` ідуть першими.
+      operationId: list_admin_rooms_api_v1_admin_rooms_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/ModerationStatusEnum'
+          - type: 'null'
+          description: Фільтр за статусом модерації
+          title: Status
+        description: Фільтр за статусом модерації
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          description: Скільки елементів повернути (1–100)
+          default: 20
+          title: Limit
+        description: Скільки елементів повернути (1–100)
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          description: Скільки елементів пропустити від початку
+          default: 0
+          title: Offset
+        description: Скільки елементів пропустити від початку
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_RoomOut_'
+        '401':
+          description: Немає токена або токен недійсний
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Недостатньо прав або ресурс належить іншому користувачу
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Помилка валідації вхідних даних
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Сервіс тимчасово недоступний (БД не відповіла вчасно), повторіть
+            пізніше
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/admin/rooms/{room_id}:
+    patch:
+      tags:
+      - admin
+      summary: Погодити або відхилити запит на приміщення
+      description: 'Змінює статус модерації приміщення з `Pending` на `Approved` або
+        `Rejected` (FR-011, US-001, D-03).
+
+
+        * `Approved` — фіксує `approved_by`, створює вільні слоти у розкладі (якщо
+        їх ще немає) і публікує приміщення в пошуку;
+
+        * `Rejected` — вимагає непорожню причину `reason` (від 3 символів, інакше
+        `422`), приміщення не з''являється в пошуку.'
+      operationId: moderate_room_request_api_v1_admin_rooms__room_id__patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: room_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          description: ID приміщення
+          title: Room Id
+        description: ID приміщення
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoomModerationIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoomOut'
+        '401':
+          description: Немає токена або токен недійсний
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Недостатньо прав або ресурс належить іншому користувачу
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ресурс не знайдено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Конфлікт стану ресурсу
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Помилка валідації вхідних даних
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Сервіс тимчасово недоступний (БД не відповіла вчасно), повторіть
+            пізніше
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 components:
   schemas:
+    ActorType:
+      type: string
+      enum:
+      - User
+      - System
+      title: ActorType
+    AuditAction:
+      type: string
+      enum:
+      - BookingCreated
+      - BookingCancelled
+      - BookingConfirmed
+      - BookingRejected
+      - SlotStatusChanged
+      - RoomRequestSubmitted
+      - RoomApproved
+      - RoomRejected
+      - UserBlocked
+      - UserUnblocked
+      - NotificationFailed
+      title: AuditAction
+    AuditLogOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+          description: Унікальний ID запису журналу
+        actor_type:
+          $ref: '#/components/schemas/ActorType'
+          description: 'Ініціатор дії: User або System'
+        user_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: User Id
+          description: ID користувача (порожнє для системних подій)
+        user_email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: User Email
+          description: Email користувача-ініціатора для зручності аудиту
+        action:
+          $ref: '#/components/schemas/AuditAction'
+          description: Тип зафіксованої події
+        entity_type:
+          $ref: '#/components/schemas/EntityType'
+          description: Тип сутності, над якою виконано дію
+        entity_id:
+          type: string
+          format: uuid
+          title: Entity Id
+          description: ID сутності, над якою виконано дію
+        details:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Details
+          description: Причина або додаткові деталі без ПДн
+        timestamp:
+          type: string
+          format: date-time
+          title: Timestamp
+          description: Часова мітка події в UTC
+      type: object
+      required:
+      - id
+      - actor_type
+      - action
+      - entity_type
+      - entity_id
+      - timestamp
+      title: AuditLogOut
+      description: Запис системного журналу аудиту для панелі адміністратора.
     BookingCreate:
       properties:
         slot_id:
@@ -847,6 +1516,15 @@ components:
       - Research Library
       - Historical and Museum Complex of NaUKMA
       title: BuildingEnumEn
+    EntityType:
+      type: string
+      enum:
+      - User
+      - Room
+      - TimeSlot
+      - Booking
+      - Notification
+      title: EntityType
     ErrorBody:
       properties:
         code:
@@ -892,6 +1570,9 @@ components:
       - CANCELLATION_TOO_LATE
       - INVALID_STATUS_TRANSITION
       - ACTIVE_BOOKING_NEEDS_CONFIRMATION
+      - ROOM_ALREADY_EXISTS
+      - EMAIL_ALREADY_USED
+      - INVALID_CURRENT_PASSWORD
       - VALIDATION_ERROR
       - INTERNAL_ERROR
       - SERVICE_UNAVAILABLE
@@ -961,6 +1642,21 @@ components:
       - Approved
       - Rejected
       title: ModerationStatusEnum
+    Page_AuditLogOut_:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/AuditLogOut'
+          type: array
+          title: Items
+          description: Елементи поточної сторінки
+        pagination:
+          $ref: '#/components/schemas/PaginationInfo'
+      type: object
+      required:
+      - items
+      - pagination
+      title: Page[AuditLogOut]
     Page_BookingOut_:
       properties:
         items:
@@ -976,6 +1672,21 @@ components:
       - items
       - pagination
       title: Page[BookingOut]
+    Page_RoomOut_:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/RoomOut'
+          type: array
+          title: Items
+          description: Елементи поточної сторінки
+        pagination:
+          $ref: '#/components/schemas/PaginationInfo'
+      type: object
+      required:
+      - items
+      - pagination
+      title: Page[RoomOut]
     Page_SlotOut_:
       properties:
         items:
@@ -1029,6 +1740,104 @@ components:
       - has_more
       title: PaginationInfo
       description: Метадані сторінки.
+    PasswordChange:
+      properties:
+        current_password:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Current Password
+          description: Поточний пароль
+          examples:
+          - old-pass1
+        new_password:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: New Password
+          description: 'Новий пароль: щонайменше 8 символів, хоча б одна літера й
+            одна цифра, не більше 72 байтів у UTF-8 (обмеження bcrypt)'
+          examples:
+          - new-pass2
+      type: object
+      required:
+      - current_password
+      - new_password
+      title: PasswordChange
+      description: Зміна власного пароля (FR-017).
+    ProfileUpdate:
+      properties:
+        full_name:
+          anyOf:
+          - type: string
+            maxLength: 100
+            minLength: 2
+          - type: 'null'
+          title: Full Name
+          description: Нове ім'я та прізвище (2–100 символів)
+          examples:
+          - Олена Петренко
+        notifications_enabled:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Notifications Enabled
+          description: Отримувати нагадування про бронювання (FR-014)
+          examples:
+          - false
+      type: object
+      title: ProfileUpdate
+      description: 'Зміна власного профілю (FR-017). Передаються лише поля, які треба
+        змінити.
+
+
+        Email і роль тут змінити не можна: email — логін (зміна потребує підтвердження),
+
+        роль самому собі не підвищують.'
+    RegisterRequest:
+      properties:
+        email:
+          type: string
+          format: email
+          title: Email
+          description: Корпоративний email домену `@ukma.edu.ua`; має бути унікальним
+            (без урахування регістру)
+          examples:
+          - student@ukma.edu.ua
+        full_name:
+          type: string
+          maxLength: 100
+          minLength: 2
+          title: Full Name
+          description: Ім'я та прізвище (2–100 символів)
+          examples:
+          - Олена Петренко
+        password:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Password
+          description: 'Пароль: щонайменше 8 символів, хоча б одна літера й одна цифра,
+            не більше 72 байтів у UTF-8 (обмеження bcrypt)'
+          examples:
+          - your-password1
+        role:
+          type: string
+          enum:
+          - Client
+          - Provider
+          title: Role
+          description: 'Роль нового користувача: `Client` (за замовчуванням) або `Provider`'
+          default: Client
+          examples:
+          - Client
+      type: object
+      required:
+      - email
+      - full_name
+      - password
+      title: RegisterRequest
+      description: Дані для самостійної реєстрації (FR-001).
     Role:
       type: string
       enum:
@@ -1037,6 +1846,82 @@ components:
       - Admin
       title: Role
       description: Ролі користувачів (docs/architecture/data-model.md, User.role).
+    RoomCreate:
+      properties:
+        name_ua:
+          type: string
+          maxLength: 120
+          minLength: 2
+          title: Name Ua
+          examples:
+          - Аудиторія 4-305
+        name_en:
+          anyOf:
+          - type: string
+            maxLength: 120
+            minLength: 2
+          - type: 'null'
+          title: Name En
+          description: Назва англійською (за відсутності формується автоматично)
+          examples:
+          - Room 4-305
+        building_ua:
+          $ref: '#/components/schemas/BuildingEnum'
+          description: Корпус
+        room_number:
+          type: string
+          maxLength: 20
+          minLength: 1
+          title: Room Number
+          examples:
+          - '305'
+        capacity:
+          type: integer
+          maximum: 500.0
+          minimum: 1.0
+          title: Capacity
+          examples:
+          - 30
+        has_projector:
+          type: boolean
+          title: Has Projector
+          description: Наявність проєктора
+          default: false
+        is_shelter:
+          type: boolean
+          title: Is Shelter
+          description: Чи є укриттям
+          default: false
+      type: object
+      required:
+      - name_ua
+      - building_ua
+      - room_number
+      - capacity
+      title: RoomCreate
+      description: Запит постачальника на додавання нового приміщення (FR-011).
+    RoomModerationIn:
+      properties:
+        moderation_status:
+          type: string
+          enum:
+          - Approved
+          - Rejected
+          title: Moderation Status
+          description: 'Новий статус модерації: `Approved` або `Rejected`'
+        reason:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Reason
+          description: Причина рішення (обов'язкова у разі `Rejected`)
+      type: object
+      required:
+      - moderation_status
+      title: RoomModerationIn
+      description: Рішення адміністратора щодо запиту на публікацію приміщення (FR-011,
+        D-03).
     RoomOut:
       properties:
         id:
@@ -1049,6 +1934,12 @@ components:
           format: uuid
           title: Provider Id
           description: UUID постачальника (відповідального)
+        provider_email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Provider Email
+          description: Email відповідального постачальника
         name_ua:
           type: string
           title: Name Ua
@@ -1087,6 +1978,19 @@ components:
         moderation_status:
           $ref: '#/components/schemas/ModerationStatusEnum'
           description: Статус модерації
+        approved_by:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Approved By
+          description: UUID адміністратора, який погодив кімнату
+        decision_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Decision Reason
+          description: Причина останнього рішення модерації
       type: object
       required:
       - id
@@ -1102,6 +2006,65 @@ components:
       - moderation_status
       title: RoomOut
       description: Схема виводу для приміщення.
+    RoomUpdate:
+      properties:
+        name_ua:
+          anyOf:
+          - type: string
+            maxLength: 120
+            minLength: 2
+          - type: 'null'
+          title: Name Ua
+          examples:
+          - Аудиторія 4-305
+        name_en:
+          anyOf:
+          - type: string
+            maxLength: 120
+            minLength: 2
+          - type: 'null'
+          title: Name En
+          examples:
+          - Room 4-305
+        building_ua:
+          anyOf:
+          - $ref: '#/components/schemas/BuildingEnum'
+          - type: 'null'
+          description: Корпус
+        room_number:
+          anyOf:
+          - type: string
+            maxLength: 20
+            minLength: 1
+          - type: 'null'
+          title: Room Number
+          examples:
+          - '305'
+        capacity:
+          anyOf:
+          - type: integer
+            maximum: 500.0
+            minimum: 1.0
+          - type: 'null'
+          title: Capacity
+          examples:
+          - 35
+        has_projector:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Has Projector
+          description: Наявність проєктора
+        is_shelter:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Is Shelter
+          description: Чи є укриттям
+      type: object
+      title: RoomUpdate
+      description: Запит постачальника на редагування власного приміщення з повторною
+        модерацією (FR-011).
     SlotOut:
       properties:
         id:
@@ -1240,6 +2203,13 @@ components:
           description: Роль
           examples:
           - Client
+        notifications_enabled:
+          type: boolean
+          title: Notifications Enabled
+          description: Чи надсилати нагадування про бронювання (FR-014)
+          default: true
+          examples:
+          - true
       type: object
       required:
       - id
@@ -1264,3 +2234,5 @@ tags:
   description: Приміщення
 - name: bookings
   description: Бронювання слотів
+- name: admin
+  description: Адміністрування та системний журнал аудиту (FR-013)

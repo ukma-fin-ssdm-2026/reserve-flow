@@ -4,12 +4,13 @@
 
 export const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 
-/** Помилка API з кодом і повідомленням з тіла `{ error: { code, message } }`. */
+/** Помилка API з кодом, повідомленням і деталями з тіла `{ error: { code, message, details } }`. */
 export class ApiError extends Error {
-  constructor(status, code, message) {
+  constructor(status, code, message, details = []) {
     super(message);
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -33,7 +34,8 @@ export async function request(path, { token, method = "GET", body, query } = {})
     throw new ApiError(
       response.status,
       error?.code || "HTTP_ERROR",
-      error?.message || `Помилка ${response.status}`
+      error?.message || `Помилка ${response.status}`,
+      Array.isArray(error?.details) ? error.details : []
     );
   }
   return data;
@@ -42,8 +44,34 @@ export async function request(path, { token, method = "GET", body, query } = {})
 export const api = {
   login: (email, password) =>
     request("/auth/token", { method: "POST", body: { email, password } }),
+  register: ({ email, fullName, password, role }) =>
+    request("/auth/register", {
+      method: "POST",
+      body: { email, full_name: fullName, password, role },
+    }),
+  getMe: (token) => request("/auth/me", { token }),
+  updateMe: (token, fields) => request("/auth/me", { token, method: "PATCH", body: fields }),
+  changePassword: (token, currentPassword, newPassword) =>
+    request("/auth/me/password", {
+      token,
+      method: "POST",
+      body: { current_password: currentPassword, new_password: newPassword },
+    }),
   searchSlots: (token, filters) => request("/slots", { token, query: filters }),
   getRoom: (token, roomId) => request(`/rooms/${roomId}`, { token }),
+  listRooms: (token, query) => request("/rooms", { token, query }),
+  createRoom: (token, body) => request("/rooms", { token, method: "POST", body }),
+  editRoom: (token, roomId, body) =>
+    request(`/rooms/${roomId}`, { token, method: "PATCH", body }),
+  listAdminRooms: (token, query) => request("/admin/rooms", { token, query }),
+  moderateRoom: (token, roomId, moderationStatus, reason) =>
+    request(`/admin/rooms/${roomId}`, {
+      token,
+      method: "PATCH",
+      body: reason
+        ? { moderation_status: moderationStatus, reason }
+        : { moderation_status: moderationStatus },
+    }),
   createBooking: (token, slotId, purpose) =>
     request("/bookings", { token, method: "POST", body: { slot_id: slotId, purpose } }),
   listBookings: (token, query) => request("/bookings", { token, query }),
@@ -61,4 +89,5 @@ export const api = {
         ? { is_available: true }
         : { is_available: false, closure_reason: closureReason },
     }),
+  listAuditLogs: (token, query) => request("/admin/audit-logs", { token, query }),
 };

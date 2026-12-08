@@ -56,13 +56,24 @@ TOOL_NAMES = {
     # bandit B105 — хибне спрацювання: ключ містить «token», а значення — назва інструмента
     "issue_token_api_v1_auth_token_post": "issue_token",  # nosec B105
     "read_me_api_v1_auth_me_get": "who_am_i",
+    "register_api_v1_auth_register_post": "register_user",
+    "patch_me_api_v1_auth_me_patch": "update_my_profile",
+    "post_my_password_api_v1_auth_me_password_post": (  # pragma: allowlist secret
+        "change_my_password"
+    ),
     "search_slots_api_v1_slots_get": "search_slots",
     "patch_slot_api_v1_slots__slot_id__patch": "update_slot_availability",
+    "list_rooms_api_v1_rooms_get": "list_rooms",
+    "create_room_request_api_v1_rooms_post": "submit_room_request",
+    "edit_room_request_api_v1_rooms__room_id__patch": "edit_room_request",
     "get_room_api_v1_rooms__room_id__get": "get_room",
     "create_booking_api_v1_bookings_post": "create_booking",
     "get_bookings_api_v1_bookings_get": "list_bookings",
     "get_booking_api_v1_bookings__booking_id__get": "get_booking",
     "update_booking_api_v1_bookings__booking_id__patch": "change_booking_status",
+    "list_audit_logs_api_v1_admin_audit_logs_get": "list_audit_logs",
+    "list_admin_rooms_api_v1_admin_rooms_get": "list_rooms_for_moderation",
+    "moderate_room_request_api_v1_admin_rooms__room_id__patch": "moderate_room",
 }
 
 mcp = FastMCP.from_fastapi(
