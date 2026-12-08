@@ -131,6 +131,21 @@ class RoomOut(BaseModel):
     moderation_status: ModerationStatusEnum = Field(..., description="Статус модерації")
     approved_by: UUID | None = Field(None, description="UUID адміністратора, який погодив кімнату")
     decision_reason: str | None = Field(None, description="Причина останнього рішення модерації")
+    provider_blocked: bool = Field(
+        False,
+        description=(
+            "Постачальника заблоковано: приміщення заморожене — його немає в пошуку й не можна "
+            "бронювати, доки адміністратор не призначить іншого постачальника (FR-012)"
+        ),
+    )
+
+
+class RoomProviderUpdate(BaseModel):
+    """Запит адміністратора на призначення приміщенню іншого постачальника (FR-012)."""
+
+    provider_id: UUID = Field(
+        ..., description="UUID нового відповідального: незаблокований користувач із роллю Provider"
+    )
 
 
 # Використання ШІ: При написанні коду було використано допомогу ШІ Gemini.
