@@ -30,6 +30,7 @@ from schemas.auth import Role, UserOut
 from schemas.common import Page, PaginationParams, page_of, pagination_params
 from schemas.rooms import BuildingEnum
 from schemas.slots import SlotOut, SlotPatchIn
+from services.rooms import provider_not_blocked
 
 # Усі кінцеві точки потребують токена (D-06, default deny): без нього -> 401.
 router = APIRouter(
@@ -107,6 +108,7 @@ def _free_slots_query():
         .where(
             TimeSlot.is_available.is_(True),
             Room.moderation_status == ModerationStatus.APPROVED,
+            provider_not_blocked(),
             ~active_booking,
         )
     )
