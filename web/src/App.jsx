@@ -52,6 +52,11 @@ export default function App({ initialSession = null }) {
     setLang(saveLang(nextLang));
   }
 
+  /** Після зміни пароля старі токени не діють (FR-017): переходимо на новий, вкладку не міняємо. */
+  function handleSessionRefresh(tokenOut) {
+    setSession(sessionFromTokenOut(tokenOut));
+  }
+
   /** Невалідна відповідь сервера → помилка, яку покаже форма входу. */
   function handleLogin(tokenOut) {
     setSession(sessionFromTokenOut(tokenOut));
@@ -138,7 +143,12 @@ export default function App({ initialSession = null }) {
         {current === "users" && <AdminUsers session={session} lang={lang} />}
         {current === "audit" && <AuditLogList session={session} lang={lang} />}
         {current === "account" && (
-          <Account session={session} lang={lang} onUserUpdate={handleUserUpdate} />
+          <Account
+            session={session}
+            lang={lang}
+            onUserUpdate={handleUserUpdate}
+            onSessionRefresh={handleSessionRefresh}
+          />
         )}
       </main>
     </>
