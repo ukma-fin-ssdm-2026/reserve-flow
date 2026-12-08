@@ -25,6 +25,10 @@ export default function Register({ onLogin, onShowLogin, lang = "uk", onLangChan
 
   async function handleSubmit(event) {
     event.preventDefault();
+    if (role === "Provider" && !email.trim().toLowerCase().endsWith("@ukma.edu.ua")) {
+      setError(t.register.providerEmailRequired);
+      return;
+    }
     const problems = passwordProblems(password);
     if (problems.length) {
       setError(problems.map((code) => t.register[code]).join(" "));
@@ -102,6 +106,7 @@ export default function Register({ onLogin, onShowLogin, lang = "uk", onLangChan
           <option value="Provider">{t.register.roleProvider}</option>
         </select>
       </label>
+      {role === "Provider" && <p className="hint">{t.register.providerEmailHint}</p>}
       {error && (
         <p className="error" role="alert">
           {error}

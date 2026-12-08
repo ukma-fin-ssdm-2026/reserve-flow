@@ -11,6 +11,7 @@ from services.exceptions import EmailAlreadyUsed, InvalidCurrentPassword, WeakPa
 
 # Ролі, які можна обрати під час самостійної реєстрації. Адміністратора — ні.
 SELF_REGISTRATION_ROLES = frozenset({Role.CLIENT, Role.PROVIDER})
+PROVIDER_EMAIL_DOMAIN = "@ukma.edu.ua"
 
 
 def email_exists(session: Session, email: str) -> bool:
@@ -33,6 +34,10 @@ def register_user(
     _check_strength(password)
 
     normalized_email = email.lower()
+    if role == Role.PROVIDER and not normalized_email.endswith(PROVIDER_EMAIL_DOMAIN):
+        raise ValueError(
+            "Реєстрація постачальника дозволена лише з корпоративною поштою @ukma.edu.ua"
+        )
     if email_exists(session, normalized_email):
         raise EmailAlreadyUsed(normalized_email)
 

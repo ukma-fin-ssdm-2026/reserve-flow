@@ -17,7 +17,10 @@ function mockFetch(status, body) {
   return fetchMock;
 }
 
-function fill({ name = "Олена Петренко", email = "olena@ukma.edu.ua", password = "strong-pass1" } = {}) {
+function fill({
+  name = "Олена Петренко",
+  email = "olena@ukma.edu.ua",
+  password = "strong-pass1" } = {}) { // pragma: allowlist secret
   fireEvent.change(screen.getByLabelText("Ім'я та прізвище"), { target: { value: name } });
   fireEvent.change(screen.getByLabelText("Email"), { target: { value: email } });
   fireEvent.change(screen.getByLabelText("Пароль"), { target: { value: password } });
@@ -50,7 +53,7 @@ describe("Register", () => {
     expect(JSON.parse(options.body)).toEqual({
       email: "olena@ukma.edu.ua",
       full_name: "Олена Петренко",
-      password: "strong-pass1",
+      password: "strong-pass1", // pragma: allowlist secret
       role: "Provider",
     });
   });
@@ -59,7 +62,7 @@ describe("Register", () => {
     const fetchMock = mockFetch(201, {});
     render(<Register onLogin={vi.fn()} />);
 
-    fill({ password: "password" });
+    fill({ password: "password" }); // pragma: allowlist secret
     fireEvent.click(screen.getByRole("button", { name: "Зареєструватися" }));
 
     expect((await screen.findByRole("alert")).textContent).toContain("хоча б одну цифру");
@@ -90,5 +93,17 @@ describe("Register", () => {
     fireEvent.click(screen.getByRole("button", { name: "Увійти" }));
 
     expect(onShowLogin).toHaveBeenCalled();
+  });
+
+  it("для ролі Provider блокує email поза доменом @ukma.edu.ua без запиту на сервер", async () => {
+    const fetchMock = mockFetch(201, {});
+    render(<Register onLogin={vi.fn()} />);
+
+    fill({ email: "external@gmail.com" });
+    fireEvent.change(screen.getByLabelText("Я хочу"), { target: { value: "Provider" } });
+    fireEvent.click(screen.getByRole("button", { name: "Зареєструватися" }));
+
+    expect((await screen.findByRole("alert")).textContent).toContain("@ukma.edu.ua");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

@@ -174,3 +174,44 @@ def test_service_refuses_admin_role(db_engine):
             register_user(
                 s, email="boss@ukma.edu.ua", full_name="Бос", password=PASSWORD, role=Role.ADMIN
             )
+
+
+@pytest.mark.parametrize(
+    "email",
+    [
+        pytest.param("provider@gmail.com", id="gmail"),
+        pytest.param("provider@notukma.edu.ua", id="suffix-spoof"),
+        pytest.param("provider@sub.ukma.edu.ua", id="subdomain"),
+    ],
+)
+def test_provider_registration_requires_ukma_domain(client, db_engine, email):
+    r = client.post(REGISTER_URL, json=_payload(email=email, role="Provider"))
+
+    assert r.status_code == 422
+    error = r.json()["error"]
+    assert error["code"] == "VALIDATION_ERROR"
+    assert any("@ukma.edu.ua" in d["issue"] for d in error["details"])
+    with Session(db_engine) as s:
+        assert s.exec(select(User).where(User.email == email.lower())).first() is None
+
+
+def test_client_can_register_with_non_ukma_email_and_provider_is_case_insensitive(client):
+    r_client = client.post(REGISTER_URL, json=_payload(email="guest@gmail.com", role="Client"))
+    assert r_client.status_code == 201
+    assert r_client.json()["user"]["email"] == "guest@gmail.com"
+
+    r_provider = client.post(REGISTER_URL, json=_payload(email="Dean@UKMA.EDU.UA", role="Provider"))
+    assert r_provider.status_code == 201
+    assert r_provider.json()["user"]["email"] == "dean@ukma.edu.ua"
+
+
+def test_service_refuses_non_ukma_email_for_provider(db_engine):
+    with Session(db_engine) as s:
+        with pytest.raises(ValueError, match="@ukma.edu.ua"):
+            register_user(
+                s,
+                email="external@gmail.com",
+                full_name="Зовнішній",
+                password=PASSWORD,
+                role=Role.PROVIDER,
+            )
