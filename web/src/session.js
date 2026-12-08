@@ -42,7 +42,7 @@ export function sanitizeSession(raw) {
   return { access_token: token, token_type: "bearer", expires_at: expiresAt, user };
 }
 
-/** Сесія з відповіді /auth/token, /auth/register, /auth/microsoft. Невалідна → помилка. */
+/** Сесія з відповіді /auth/token і /auth/microsoft. Невалідна → помилка. */
 export function sessionFromTokenOut(tokenOut, now = Date.now()) {
   const expiresIn = Number(tokenOut?.expires_in);
   const session = sanitizeSession({
