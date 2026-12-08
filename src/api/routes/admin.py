@@ -266,14 +266,21 @@ def update_admin_user_block(
         ) from None
 
     if payload.is_blocked:
-        reason_line = f" Причина: {payload.reason}" if payload.reason else ""
-        subject = "Reserve Flow: обліковий запис заблоковано"
+        reason_ua = f" Причина: {payload.reason}" if payload.reason else ""
+        reason_en = f" Reason: {payload.reason}" if payload.reason else ""
+        subject = "Reserve Flow: обліковий запис заблоковано / Account blocked"
         body = (
-            f"Ваш обліковий запис у системі Reserve Flow заблоковано адміністратором.{reason_line}"
+            f"Ваш обліковий запис у системі Reserve Flow заблоковано адміністратором.{reason_ua}"
+            "\n\n"
+            f"Your Reserve Flow account has been blocked by an administrator.{reason_en}"
         )
     else:
-        subject = "Reserve Flow: обліковий запис розблоковано"
-        body = "Ваш обліковий запис у системі Reserve Flow розблоковано адміністратором."
+        subject = "Reserve Flow: обліковий запис розблоковано / Account unblocked"
+        body = (
+            "Ваш обліковий запис у системі Reserve Flow розблоковано адміністратором."
+            "\n\n"
+            "Your Reserve Flow account has been unblocked by an administrator."
+        )
 
     notify_user_by_email(
         session,

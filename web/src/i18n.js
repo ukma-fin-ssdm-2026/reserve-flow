@@ -202,6 +202,7 @@ const DICT = {
     events: {
       BookingConfirmed: ["Бронювання підтверджено", "Booking confirmed"],
       BookingRejected: ["Бронювання відхилено", "Booking rejected"],
+      BookingReminder: ["Нагадування про бронювання", "Booking reminder"],
     },
   },
   account: {
