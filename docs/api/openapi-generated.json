@@ -38,6 +38,58 @@
         }
       }
     },
+    "/api/v1/auth/register": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Зареєструватися",
+        "description": "Створює обліковий запис клієнта (`Client`, за замовчуванням) або постачальника (`Provider`) і одразу повертає JWT — окремо входити не потрібно. Дозволена лише корпоративна пошта домену `@ukma.edu.ua`. Зареєструватися адміністратором не можна.\n\nПароль: щонайменше 8 символів, хоча б одна літера й одна цифра, не більше 72 байтів у UTF-8. Зберігається лише bcrypt-хеш.\n\nEmail уже зайнятий (без урахування регістру) → `409 EMAIL_ALREADY_USED`; слабкий пароль, некоректний email, ім'я чи роль → `422 VALIDATION_ERROR`.",
+        "operationId": "register_api_v1_auth_register_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфлікт стану ресурсу",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Помилка валідації вхідних даних",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/token": {
       "post": {
         "tags": [
@@ -100,6 +152,100 @@
         }
       }
     },
+    "/api/v1/auth/microsoft/config": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Параметри входу через Microsoft",
+        "description": "Публічні параметри для фронтенду: чи ввімкнено вхід через Microsoft Entra ID університету, ID тенанта і застосунку. Вхід вмикається змінною `ENTRA_CLIENT_ID`.",
+        "operationId": "microsoft_config_api_v1_auth_microsoft_config_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MicrosoftLoginConfig"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/microsoft": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Увійти через Microsoft (корпоративна пошта НаУКМА)",
+        "description": "Приймає `id_token`, який Microsoft Entra ID повернув після входу, і nonce, з яким браузер почав вхід. Сервер перевіряє підпис токена ключами Microsoft, застосунок (`aud`), тенант НаУКМА (`iss`, `tid`), строк дії і nonce, а пошта має бути `@ukma.edu.ua`. Ім'я береться з токена.\n\nЯкщо користувача з цією поштою ще немає, створюється клієнт (`Client`) без пароля. Роль постачальника призначає адміністратор.\n\nНевалідний токен → `401`; пошта не з домену університету або акаунт заблоковано → `403`; вхід через Microsoft не налаштовано → `503`.",
+        "operationId": "microsoft_login_api_v1_auth_microsoft_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MicrosoftLoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Немає токена або токен недійсний",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостатньо прав або ресурс належить іншому користувачу",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Помилка валідації вхідних даних",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Сервіс тимчасово недоступний (БД не відповіла вчасно), повторіть пізніше",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/me": {
       "get": {
         "tags": [
@@ -121,6 +267,121 @@
           },
           "401": {
             "description": "Немає токена або токен недійсний",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Змінити свій профіль",
+        "description": "Змінює ім'я (`full_name`) та / або налаштування нагадувань (`notifications_enabled`, FR-014) поточного користувача. Передайте лише поля, які треба змінити; хоча б одне обов'язкове.\n\nEmail і роль змінити не можна. Некоректні дані → `422 VALIDATION_ERROR`.",
+        "operationId": "patch_me_api_v1_auth_me_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Немає токена або токен недійсний",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Помилка валідації вхідних даних",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/me/password": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Змінити пароль",
+        "description": "Змінює пароль поточного користувача після перевірки поточного пароля.\n\nНевірний поточний пароль → `400 INVALID_CURRENT_PASSWORD`; новий пароль не відповідає правилам → `422 VALIDATION_ERROR`.\n\nУже видані токени діють до кінця строку (`ACCESS_TOKEN_EXPIRE_MINUTES`).",
+        "operationId": "post_my_password_api_v1_auth_me_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "Некоректний запит",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Немає токена або токен недійсний",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Помилка валідації вхідних даних",
             "content": {
               "application/json": {
                 "schema": {
@@ -506,6 +767,205 @@
         }
       }
     },
+    "/api/v1/notifications": {
+      "get": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Отримати власні сповіщення",
+        "description": "Повертає сторінку внутрішніх сповіщень поточного користувача за спаданням часу (US-004, TC-010). Параметр `unread_only=true` повертає лише непрочитані.",
+        "operationId": "list_notifications_api_v1_notifications_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "unread_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Повернути лише непрочитані сповіщення",
+              "default": false,
+              "title": "Unread Only"
+            },
+            "description": "Повернути лише непрочитані сповіщення"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Скільки елементів повернути (1–100)",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "Скільки елементів повернути (1–100)"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Скільки елементів пропустити від початку",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Скільки елементів пропустити від початку"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_UserNotificationOut_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Немає токена або токен недійсний",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Помилка валідації вхідних даних",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Сервіс тимчасово недоступний (БД не відповіла вчасно), повторіть пізніше",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/{notification_id}": {
+      "patch": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Позначити сповіщення прочитаним",
+        "description": "Змінює статус прочитання (`is_read`) власного сповіщення (D-03).",
+        "operationId": "mark_notification_read_api_v1_notifications__notification_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "notification_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "ID сповіщення",
+              "title": "Notification Id"
+            },
+            "description": "ID сповіщення"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationReadUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserNotificationOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Немає токена або токен недійсний",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостатньо прав або ресурс належить іншому користувачу",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс не знайдено",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Помилка валідації вхідних даних",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Сервіс тимчасово недоступний (БД не відповіла вчасно), повторіть пізніше",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/slots": {
       "get": {
         "tags": [
@@ -852,7 +1312,305 @@
         }
       }
     },
+    "/api/v1/rooms": {
+      "get": {
+        "tags": [
+          "rooms"
+        ],
+        "summary": "Список приміщень",
+        "description": "Повертає сторінку приміщень відповідно до ролі (FR-002, FR-011):\n\n* `Provider` — власні приміщення в усіх станах модерації (`Pending`, `Approved`, `Rejected`);\n* `Admin` — усі приміщення системи;\n* `Client` — лише погоджені приміщення (`Approved`).",
+        "operationId": "list_rooms_api_v1_rooms_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ModerationStatusEnum"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Фільтр за статусом модерації",
+              "title": "Status"
+            },
+            "description": "Фільтр за статусом модерації"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Скільки елементів повернути (1–100)",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "Скільки елементів повернути (1–100)"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Скільки елементів пропустити від початку",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Скільки елементів пропустити від початку"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_RoomOut_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Немає токена або токен недійсний",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Помилка валідації вхідних даних",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Сервіс тимчасово недоступний (БД не відповіла вчасно), повторіть пізніше",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "rooms"
+        ],
+        "summary": "Подати запит на додавання приміщення",
+        "description": "Створює нове приміщення постачальника зі статусом `Pending` і відправляє його на модерацію адміністратору (FR-011, US-001). До погодження адміністратором приміщення не публікується в пошуку слотів.",
+        "operationId": "create_room_request_api_v1_rooms_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoomCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Немає токена або токен недійсний",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостатньо прав або ресурс належить іншому користувачу",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфлікт стану ресурсу",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Помилка валідації вхідних даних",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Сервіс тимчасово недоступний (БД не відповіла вчасно), повторіть пізніше",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/rooms/{room_id}": {
+      "patch": {
+        "tags": [
+          "rooms"
+        ],
+        "summary": "Подати запит на редагування приміщення",
+        "description": "Оновлює дані власного приміщення постачальника і переводить його в статус `Pending` для повторної модерації адміністратором до публікації змін (FR-011).",
+        "operationId": "edit_room_request_api_v1_rooms__room_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "ID приміщення",
+              "title": "Room Id"
+            },
+            "description": "ID приміщення"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoomUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Немає токена або токен недійсний",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостатньо прав або ресурс належить іншому користувачу",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс не знайдено",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфлікт стану ресурсу",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Помилка валідації вхідних даних",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Сервіс тимчасово недоступний (БД не відповіла вчасно), повторіть пізніше",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
       "get": {
         "tags": [
           "rooms"
@@ -931,10 +1689,796 @@
           }
         }
       }
+    },
+    "/api/v1/admin/audit-logs": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Переглянути системний журнал аудиту",
+        "description": "Повертає сторінку записів системного журналу аудиту за спаданням часу (найновіші події першими, FR-013, US-002). Доступно лише для ролі `Admin`.\n\nУсі фільтри необов'язкові й виконуються на рівні SQL:\n* `action` — тип дії (`BookingCreated`, `BookingConfirmed`, `BookingRejected`, `BookingCancelled`, `SlotStatusChanged` тощо);\n* `user_id` — ID користувача, який виконав дію;\n* `entity_type` — тип об'єкта (`Booking`, `TimeSlot`, `Room`, `User`, `Notification`);\n* `entity_id` — ID конкретного об'єкта.",
+        "operationId": "list_audit_logs_api_v1_admin_audit_logs_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AuditAction"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Фільтр за типом дії",
+              "title": "Action"
+            },
+            "description": "Фільтр за типом дії"
+          },
+          {
+            "name": "user_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Фільтр за ID користувача-ініціатора",
+              "title": "User Id"
+            },
+            "description": "Фільтр за ID користувача-ініціатора"
+          },
+          {
+            "name": "entity_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/EntityType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Фільтр за типом сутності",
+              "title": "Entity Type"
+            },
+            "description": "Фільтр за типом сутності"
+          },
+          {
+            "name": "entity_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Фільтр за ID сутності",
+              "title": "Entity Id"
+            },
+            "description": "Фільтр за ID сутності"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Скільки елементів повернути (1–100)",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "Скільки елементів повернути (1–100)"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Скільки елементів пропустити від початку",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Скільки елементів пропустити від початку"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_AuditLogOut_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Немає токена або токен недійсний",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостатньо прав або ресурс належить іншому користувачу",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Помилка валідації вхідних даних",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Сервіс тимчасово недоступний (БД не відповіла вчасно), повторіть пізніше",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/rooms": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Список приміщень для модерації",
+        "description": "Повертає приміщення усіх постачальників для адміністрування й модерації (FR-011, US-001). За замовчуванням запити у статусі `Pending` ідуть першими.",
+        "operationId": "list_admin_rooms_api_v1_admin_rooms_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ModerationStatusEnum"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Фільтр за статусом модерації",
+              "title": "Status"
+            },
+            "description": "Фільтр за статусом модерації"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Скільки елементів повернути (1–100)",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "Скільки елементів повернути (1–100)"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Скільки елементів пропустити від початку",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Скільки елементів пропустити від початку"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_RoomOut_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Немає токена або токен недійсний",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостатньо прав або ресурс належить іншому користувачу",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Помилка валідації вхідних даних",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Сервіс тимчасово недоступний (БД не відповіла вчасно), повторіть пізніше",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/rooms/{room_id}": {
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Погодити або відхилити запит на приміщення",
+        "description": "Змінює статус модерації приміщення з `Pending` на `Approved` або `Rejected` (FR-011, US-001, D-03).\n\n* `Approved` — фіксує `approved_by`, створює вільні слоти у розкладі (якщо їх ще немає) і публікує приміщення в пошуку;\n* `Rejected` — вимагає непорожню причину `reason` (від 3 символів, інакше `422`), приміщення не з'являється в пошуку.",
+        "operationId": "moderate_room_request_api_v1_admin_rooms__room_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "ID приміщення",
+              "title": "Room Id"
+            },
+            "description": "ID приміщення"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoomModerationIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Немає токена або токен недійсний",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостатньо прав або ресурс належить іншому користувачу",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс не знайдено",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфлікт стану ресурсу",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Помилка валідації вхідних даних",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Сервіс тимчасово недоступний (БД не відповіла вчасно), повторіть пізніше",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Список користувачів для адміністрування",
+        "description": "Повертає сторінку облікових записів користувачів із фільтрами за роллю та статусом блокування (US-008, FR-012). Доступно лише для ролі `Admin`.",
+        "operationId": "list_admin_users_api_v1_admin_users_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Role"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Фільтр за роллю користувача",
+              "title": "Role"
+            },
+            "description": "Фільтр за роллю користувача"
+          },
+          {
+            "name": "is_blocked",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Фільтр за статусом блокування",
+              "title": "Is Blocked"
+            },
+            "description": "Фільтр за статусом блокування"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Скільки елементів повернути (1–100)",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "Скільки елементів повернути (1–100)"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Скільки елементів пропустити від початку",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Скільки елементів пропустити від початку"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_AdminUserOut_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Немає токена або токен недійсний",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостатньо прав або ресурс належить іншому користувачу",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Помилка валідації вхідних даних",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Сервіс тимчасово недоступний (БД не відповіла вчасно), повторіть пізніше",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{user_id}": {
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Заблокувати або розблокувати користувача",
+        "description": "Змінює прапорець `is_blocked` облікового запису користувача (US-008, FR-012, D-03). Заблокований користувач миттєво втрачає доступ за наявним токеном (`401`) і не може увійти знову (`403`).\n\nСпроба заблокувати власний акаунт або іншого адміністратора → `403 FORBIDDEN`.",
+        "operationId": "update_admin_user_block_api_v1_admin_users__user_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "ID користувача",
+              "title": "User Id"
+            },
+            "description": "ID користувача"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserBlockUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Немає токена або токен недійсний",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостатньо прав або ресурс належить іншому користувачу",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс не знайдено",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Помилка валідації вхідних даних",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Сервіс тимчасово недоступний (БД не відповіла вчасно), повторіть пізніше",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "ActorType": {
+        "type": "string",
+        "enum": [
+          "User",
+          "System"
+        ],
+        "title": "ActorType"
+      },
+      "AdminUserOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "ID користувача",
+            "examples": [
+              "11111111-1111-4111-8111-111111111111"
+            ]
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email",
+            "description": "Email",
+            "examples": [
+              "client@ukma.edu.ua"
+            ]
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name",
+            "description": "Ім'я",
+            "examples": [
+              "Тестовий Клієнт"
+            ]
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role",
+            "description": "Роль",
+            "examples": [
+              "Client"
+            ]
+          },
+          "is_blocked": {
+            "type": "boolean",
+            "title": "Is Blocked",
+            "description": "Чи заблоковано обліковий запис"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "full_name",
+          "role",
+          "is_blocked"
+        ],
+        "title": "AdminUserOut",
+        "description": "Дані користувача для панелі адміністратора (US-008, FR-012)."
+      },
+      "AuditAction": {
+        "type": "string",
+        "enum": [
+          "BookingCreated",
+          "BookingCancelled",
+          "BookingConfirmed",
+          "BookingRejected",
+          "SlotStatusChanged",
+          "RoomRequestSubmitted",
+          "RoomApproved",
+          "RoomRejected",
+          "UserBlocked",
+          "UserUnblocked",
+          "NotificationFailed"
+        ],
+        "title": "AuditAction"
+      },
+      "AuditLogOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Унікальний ID запису журналу"
+          },
+          "actor_type": {
+            "$ref": "#/components/schemas/ActorType",
+            "description": "Ініціатор дії: User або System"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id",
+            "description": "ID користувача (порожнє для системних подій)"
+          },
+          "user_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Email",
+            "description": "Email користувача-ініціатора для зручності аудиту"
+          },
+          "action": {
+            "$ref": "#/components/schemas/AuditAction",
+            "description": "Тип зафіксованої події"
+          },
+          "entity_type": {
+            "$ref": "#/components/schemas/EntityType",
+            "description": "Тип сутності, над якою виконано дію"
+          },
+          "entity_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Entity Id",
+            "description": "ID сутності, над якою виконано дію"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details",
+            "description": "Причина або додаткові деталі без ПДн"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "Часова мітка події в UTC"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "actor_type",
+          "action",
+          "entity_type",
+          "entity_id",
+          "timestamp"
+        ],
+        "title": "AuditLogOut",
+        "description": "Запис системного журналу аудиту для панелі адміністратора."
+      },
       "BookingCreate": {
         "properties": {
           "slot_id": {
@@ -1194,6 +2738,17 @@
         ],
         "title": "BuildingEnumEn"
       },
+      "EntityType": {
+        "type": "string",
+        "enum": [
+          "User",
+          "Room",
+          "TimeSlot",
+          "Booking",
+          "Notification"
+        ],
+        "title": "EntityType"
+      },
       "ErrorBody": {
         "properties": {
           "code": {
@@ -1248,6 +2803,9 @@
           "CANCELLATION_TOO_LATE",
           "INVALID_STATUS_TRANSITION",
           "ACTIVE_BOOKING_NEEDS_CONFIRMATION",
+          "ROOM_ALREADY_EXISTS",
+          "EMAIL_ALREADY_USED",
+          "INVALID_CURRENT_PASSWORD",
           "VALIDATION_ERROR",
           "INTERNAL_ERROR",
           "SERVICE_UNAVAILABLE"
@@ -1336,6 +2894,85 @@
         "title": "HealthOut",
         "description": "Стан API і його залежностей — без внутрішніх деталей (хост, текст помилки)."
       },
+      "MicrosoftLoginConfig": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "description": "Чи ввімкнено вхід через Microsoft",
+            "examples": [
+              true
+            ]
+          },
+          "tenant_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tenant Id",
+            "description": "ID тенанта Entra ID (НаУКМА)",
+            "examples": [
+              "b8cbfe43-c90c-4bea-84ae-be5d6d8a5f52"
+            ]
+          },
+          "client_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id",
+            "description": "ID застосунку в Entra ID",
+            "examples": [
+              "00000000-0000-0000-0000-000000000000"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "MicrosoftLoginConfig",
+        "description": "Публічні параметри входу через Microsoft для фронтенду."
+      },
+      "MicrosoftLoginRequest": {
+        "properties": {
+          "id_token": {
+            "type": "string",
+            "maxLength": 16384,
+            "minLength": 1,
+            "title": "Id Token",
+            "description": "Підписаний `id_token`, який Microsoft повернув після входу",
+            "examples": [
+              "<header>.<payload>.<signature>"
+            ]
+          },
+          "nonce": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 16,
+            "title": "Nonce",
+            "description": "Випадковий рядок, який браузер передав Microsoft перед входом",
+            "examples": [
+              "3f1c0a9b7e2d4c6f8a1b"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id_token",
+          "nonce"
+        ],
+        "title": "MicrosoftLoginRequest",
+        "description": "id_token від Microsoft Entra ID і nonce, з яким браузер почав вхід."
+      },
       "ModerationStatusEnum": {
         "type": "string",
         "enum": [
@@ -1344,6 +2981,61 @@
           "Rejected"
         ],
         "title": "ModerationStatusEnum"
+      },
+      "NotificationReadUpdate": {
+        "properties": {
+          "is_read": {
+            "type": "boolean",
+            "title": "Is Read",
+            "description": "Позначити прочитаним (`true`) або непрочитаним",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "NotificationReadUpdate",
+        "description": "Оновлення статусу прочитання сповіщення (D-03)."
+      },
+      "Page_AdminUserOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AdminUserOut"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Елементи поточної сторінки"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/PaginationInfo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "pagination"
+        ],
+        "title": "Page[AdminUserOut]"
+      },
+      "Page_AuditLogOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AuditLogOut"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Елементи поточної сторінки"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/PaginationInfo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "pagination"
+        ],
+        "title": "Page[AuditLogOut]"
       },
       "Page_BookingOut_": {
         "properties": {
@@ -1366,6 +3058,27 @@
         ],
         "title": "Page[BookingOut]"
       },
+      "Page_RoomOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RoomOut"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Елементи поточної сторінки"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/PaginationInfo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "pagination"
+        ],
+        "title": "Page[RoomOut]"
+      },
       "Page_SlotOut_": {
         "properties": {
           "items": {
@@ -1386,6 +3099,27 @@
           "pagination"
         ],
         "title": "Page[SlotOut]"
+      },
+      "Page_UserNotificationOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UserNotificationOut"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Елементи поточної сторінки"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/PaginationInfo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "pagination"
+        ],
+        "title": "Page[UserNotificationOut]"
       },
       "PaginationInfo": {
         "properties": {
@@ -1436,6 +3170,130 @@
         "title": "PaginationInfo",
         "description": "Метадані сторінки."
       },
+      "PasswordChange": {
+        "properties": {
+          "current_password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Current Password",
+            "description": "Поточний пароль",
+            "examples": [
+              "old-pass1"
+            ]
+          },
+          "new_password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "New Password",
+            "description": "Новий пароль: щонайменше 8 символів, хоча б одна літера й одна цифра, не більше 72 байтів у UTF-8 (обмеження bcrypt)",
+            "examples": [
+              "new-pass2"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "title": "PasswordChange",
+        "description": "Зміна власного пароля (FR-017)."
+      },
+      "ProfileUpdate": {
+        "properties": {
+          "full_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name",
+            "description": "Нове ім'я та прізвище (2–100 символів)",
+            "examples": [
+              "Олена Петренко"
+            ]
+          },
+          "notifications_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notifications Enabled",
+            "description": "Отримувати нагадування про бронювання (FR-014)",
+            "examples": [
+              false
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ProfileUpdate",
+        "description": "Зміна власного профілю (FR-017). Передаються лише поля, які треба змінити.\n\nEmail і роль тут змінити не можна: email — логін (зміна потребує підтвердження),\nроль самому собі не підвищують."
+      },
+      "RegisterRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email",
+            "description": "Корпоративний email домену `@ukma.edu.ua`; має бути унікальним (без урахування регістру)",
+            "examples": [
+              "student@ukma.edu.ua"
+            ]
+          },
+          "full_name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 2,
+            "title": "Full Name",
+            "description": "Ім'я та прізвище (2–100 символів)",
+            "examples": [
+              "Олена Петренко"
+            ]
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Password",
+            "description": "Пароль: щонайменше 8 символів, хоча б одна літера й одна цифра, не більше 72 байтів у UTF-8 (обмеження bcrypt)",
+            "examples": [
+              "your-password1"
+            ]
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "Client",
+              "Provider"
+            ],
+            "title": "Role",
+            "description": "Роль нового користувача: `Client` (за замовчуванням) або `Provider`",
+            "default": "Client",
+            "examples": [
+              "Client"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "full_name",
+          "password"
+        ],
+        "title": "RegisterRequest",
+        "description": "Дані для самостійної реєстрації (FR-001)."
+      },
       "Role": {
         "type": "string",
         "enum": [
@@ -1445,6 +3303,111 @@
         ],
         "title": "Role",
         "description": "Ролі користувачів (docs/architecture/data-model.md, User.role)."
+      },
+      "RoomCreate": {
+        "properties": {
+          "name_ua": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Name Ua",
+            "examples": [
+              "Аудиторія 4-305"
+            ]
+          },
+          "name_en": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name En",
+            "description": "Назва англійською (за відсутності формується автоматично)",
+            "examples": [
+              "Room 4-305"
+            ]
+          },
+          "building_ua": {
+            "$ref": "#/components/schemas/BuildingEnum",
+            "description": "Корпус"
+          },
+          "room_number": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Room Number",
+            "examples": [
+              "305"
+            ]
+          },
+          "capacity": {
+            "type": "integer",
+            "maximum": 500.0,
+            "minimum": 1.0,
+            "title": "Capacity",
+            "examples": [
+              30
+            ]
+          },
+          "has_projector": {
+            "type": "boolean",
+            "title": "Has Projector",
+            "description": "Наявність проєктора",
+            "default": false
+          },
+          "is_shelter": {
+            "type": "boolean",
+            "title": "Is Shelter",
+            "description": "Чи є укриттям",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "name_ua",
+          "building_ua",
+          "room_number",
+          "capacity"
+        ],
+        "title": "RoomCreate",
+        "description": "Запит постачальника на додавання нового приміщення (FR-011)."
+      },
+      "RoomModerationIn": {
+        "properties": {
+          "moderation_status": {
+            "type": "string",
+            "enum": [
+              "Approved",
+              "Rejected"
+            ],
+            "title": "Moderation Status",
+            "description": "Новий статус модерації: `Approved` або `Rejected`"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Причина рішення (обов'язкова у разі `Rejected`)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "moderation_status"
+        ],
+        "title": "RoomModerationIn",
+        "description": "Рішення адміністратора щодо запиту на публікацію приміщення (FR-011, D-03)."
       },
       "RoomOut": {
         "properties": {
@@ -1459,6 +3422,18 @@
             "format": "uuid",
             "title": "Provider Id",
             "description": "UUID постачальника (відповідального)"
+          },
+          "provider_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Email",
+            "description": "Email відповідального постачальника"
           },
           "name_ua": {
             "type": "string",
@@ -1510,6 +3485,31 @@
           "moderation_status": {
             "$ref": "#/components/schemas/ModerationStatusEnum",
             "description": "Статус модерації"
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By",
+            "description": "UUID адміністратора, який погодив кімнату"
+          },
+          "decision_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Reason",
+            "description": "Причина останнього рішення модерації"
           }
         },
         "type": "object",
@@ -1528,6 +3528,112 @@
         ],
         "title": "RoomOut",
         "description": "Схема виводу для приміщення."
+      },
+      "RoomUpdate": {
+        "properties": {
+          "name_ua": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Ua",
+            "examples": [
+              "Аудиторія 4-305"
+            ]
+          },
+          "name_en": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name En",
+            "examples": [
+              "Room 4-305"
+            ]
+          },
+          "building_ua": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BuildingEnum"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Корпус"
+          },
+          "room_number": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Room Number",
+            "examples": [
+              "305"
+            ]
+          },
+          "capacity": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 500.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity",
+            "examples": [
+              35
+            ]
+          },
+          "has_projector": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Has Projector",
+            "description": "Наявність проєктора"
+          },
+          "is_shelter": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Shelter",
+            "description": "Чи є укриттям"
+          }
+        },
+        "type": "object",
+        "title": "RoomUpdate",
+        "description": "Запит постачальника на редагування власного приміщення з повторною модерацією (FR-011)."
       },
       "SlotOut": {
         "properties": {
@@ -1682,6 +3788,102 @@
         "title": "TokenRequest",
         "description": "Облікові дані користувача."
       },
+      "UserBlockUpdate": {
+        "properties": {
+          "is_blocked": {
+            "type": "boolean",
+            "title": "Is Blocked",
+            "description": "Новий статус блокування: `true` або `false`"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Необов'язкова причина блокування для журналу аудиту"
+          }
+        },
+        "type": "object",
+        "required": [
+          "is_blocked"
+        ],
+        "title": "UserBlockUpdate",
+        "description": "Запит адміністратора на блокування або розблокування користувача (US-008, D-03)."
+      },
+      "UserNotificationOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "ID сповіщення"
+          },
+          "booking_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Booking Id",
+            "description": "ID пов'язаного бронювання"
+          },
+          "event_type": {
+            "$ref": "#/components/schemas/UserNotificationType",
+            "description": "Тип події сповіщення"
+          },
+          "message_ua": {
+            "type": "string",
+            "title": "Message Ua",
+            "description": "Текст сповіщення українською"
+          },
+          "message_en": {
+            "type": "string",
+            "title": "Message En",
+            "description": "Notification text in English"
+          },
+          "is_read": {
+            "type": "boolean",
+            "title": "Is Read",
+            "description": "Чи прочитано сповіщення"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "Час створення в UTC"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "event_type",
+          "message_ua",
+          "message_en",
+          "is_read",
+          "created_at"
+        ],
+        "title": "UserNotificationOut",
+        "description": "Внутрішнє сповіщення клієнта про підтвердження або відхилення бронювання."
+      },
+      "UserNotificationType": {
+        "type": "string",
+        "enum": [
+          "BookingConfirmed",
+          "BookingRejected",
+          "BookingReminder"
+        ],
+        "title": "UserNotificationType"
+      },
       "UserOut": {
         "properties": {
           "id": {
@@ -1714,6 +3916,15 @@
             "description": "Роль",
             "examples": [
               "Client"
+            ]
+          },
+          "notifications_enabled": {
+            "type": "boolean",
+            "title": "Notifications Enabled",
+            "description": "Чи надсилати нагадування про бронювання (FR-014)",
+            "default": true,
+            "examples": [
+              true
             ]
           }
         },
@@ -1756,6 +3967,14 @@
     {
       "name": "bookings",
       "description": "Бронювання слотів"
+    },
+    {
+      "name": "notifications",
+      "description": "Внутрішні сповіщення користувача про статус бронювань (US-004, TC-010)"
+    },
+    {
+      "name": "admin",
+      "description": "Адміністрування та системний журнал аудиту (FR-013)"
     }
   ]
 }

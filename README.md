@@ -53,7 +53,16 @@ uvicorn main:app --app-dir src/api --reload --port 3000
 python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
+**Реєстрація** (FR-001): `POST /api/v1/auth/register` з `email`, `full_name`, `password` і `role` (`Client` або `Provider`) створює акаунт і одразу повертає JWT; у веб-інтерфейсі — посилання «Зареєструватися» на формі входу.
+
+**Мій акаунт** (FR-017): `PATCH /api/v1/auth/me` змінює ім'я та налаштування нагадувань, `POST /api/v1/auth/me/password` — пароль (потрібен поточний). У веб-інтерфейсі — вкладка «Мій акаунт».
+
 **Вхід** (ADR-003): `POST /api/v1/auth/token` з email і паролем повертає JWT (строк дії — `ACCESS_TOKEN_EXPIRE_MINUTES`, 30 хв). Тестові користувачі після seed: `client@ukma.edu.ua`, `provider@ukma.edu.ua`, `admin@ukma.edu.ua`; пароль — ваш `SEED_USER_PASSWORD`. У Swagger UI вставте `access_token` у **Authorize**.
+
+**Вхід через Microsoft** (FR-001): кнопка «Увійти через Microsoft (пошта НаУКМА)» у вебінтерфейсі. Браузер отримує від Microsoft Entra ID підписаний `id_token`, а `POST /api/v1/auth/microsoft` перевіряє підпис ключами Microsoft, тенант НаУКМА, застосунок, строк дії, nonce і домен `@ukma.edu.ua`. Вигадану пошту так не ввести, а ім'я береться з токена. Новий користувач стає клієнтом без пароля. Вхід вмикається змінною `ENTRA_CLIENT_ID`, без неї кнопки немає. Щоб увімкнути:
+1. Зареєструйте застосунок у [Entra ID](https://entra.microsoft.com) → *App registrations* → *New registration*, тип акаунтів *Accounts in any organizational directory* (або лише НаУКМА, якщо реєструє адміністратор університету).
+2. *Authentication* → платформа *Single-page application*: redirect URI `http://localhost:5173/` і `https://ukma-fin-ssdm-2026.github.io/reserve-flow/app/`; увімкніть *ID tokens (used for implicit and hybrid flows)*.
+3. Задайте `ENTRA_CLIENT_ID` (*Application (client) ID*) у `.env` або в Render. `ENTRA_TENANT_ID` за замовчуванням — тенант НаУКМА.
 
 Адреса Swagger UI після локального запуску: [http://localhost:3000/api-docs](http://localhost:3000/api-docs)
 

@@ -11,7 +11,7 @@ from fastapi.routing import APIRoute
 
 import main
 from db import get_session
-from routes import auth, bookings, rooms, slots
+from routes import admin, auth, bookings, notifications, rooms, slots
 
 # Заблокований event loop затримує всі відповіді, зокрема пошук (PERF-001)
 pytestmark = pytest.mark.req("PERF-001")
@@ -19,7 +19,15 @@ pytestmark = pytest.mark.req("PERF-001")
 
 def _db_routes() -> list[APIRoute]:
     """Ендпоінти, які напряму отримують Session (Depends(get_session))."""
-    routers = [auth.router, bookings.router, rooms.router, slots.router, main.app.router]
+    routers = [
+        admin.router,
+        auth.router,
+        bookings.router,
+        notifications.router,
+        rooms.router,
+        slots.router,
+        main.app.router,
+    ]
     return [
         route
         for router in routers
@@ -32,7 +40,13 @@ def _db_routes() -> list[APIRoute]:
 def test_check_finds_db_routes():
     # Захист від «порожнього зеленого» тесту: перевірка справді бачить маршрути з БД
     names = {route.endpoint.__name__ for route in _db_routes()}
-    assert {"create_booking", "get_bookings", "search_slots", "get_room"} <= names
+    assert {
+        "create_booking",
+        "get_bookings",
+        "search_slots",
+        "get_room",
+        "list_audit_logs",
+    } <= names
 
 
 def test_handlers_with_db_session_are_sync():

@@ -28,16 +28,17 @@
 | FR-011 | Модерація запитів постачальника | Room APIRouter, Admin APIRouter, Room Management Service, PostgreSQL | Нове приміщення має `moderation_status = Pending` і не видно в пошуку до погодження; `approved_by` фіксує адміністратора | TC-001, TC-002, TC-003 |
 | FR-012 | Адмін-панель: користувачі, бронювання, довідник | Admin APIRouter, User & Auth Service, Room Management Service, PostgreSQL | Поле `User.is_blocked`; заблокований користувач отримує `403` на будь-який запит | TC-023, TC-027, TC-028 |
 | FR-013 | Системні логи з часовими мітками | Audit Log Service, Admin APIRouter, Booking Engine Service, Room Management Service, PostgreSQL | Сервіси пишуть дії в таблицю `AuditLog`; записи лише додаються, не змінюються | TC-004, TC-005, TC-006 |
-| FR-014 | Нагадування за N годин | Notification Scheduler, PostgreSQL, External Email Gateway | Окремий процес APScheduler опитує таблицю `Notification` кожні 30 с; пропускає користувачів з `notifications_enabled = false` | TC-013, TC-015, PT-002 |
+| FR-014 | Нагадування за N годин | Notification Scheduler, PostgreSQL, External Email Gateway | Фоновий планувальник `services/scheduler.py` у FastAPI `lifespan` опитує таблицю `Notification` кожні 30 с (`REMINDER_POLL_INTERVAL_SECONDS`), надсилає двомовний email (Resend / SMTP) і створює внутрішнє `UserNotification(BookingReminder)`; пропускає користувачів з `notifications_enabled = false` | TC-013, TC-015, PT-002 |
 | FR-015 | Логування помилок доставки та retry | Notification Scheduler, Audit Log Service, External Email Gateway, PostgreSQL | `Notification.status` і `retry_count`; кожна помилка записується в `AuditLog` | TC-014, RT-002 |
 | FR-016 | Клієнт не має двох активних бронювань, що перетинаються в часі | Booking APIRouter, Booking Engine Service, PostgreSQL | У тій самій транзакції, що й FR-006, Booking Engine вибирає активні бронювання клієнта і перевіряє перетин `services/validators.slots_overlap`; при перетині — `409 CLIENT_SCHEDULE_CONFLICT` (додано в Лаб 7) | TP-12 і тести API (див. `rtm.md`) |
+| FR-017 | Керування власним акаунтом | Web SPA, Auth APIRouter, User & Auth Service, PostgreSQL | `PATCH /auth/me` змінює лише `full_name` і `notifications_enabled`; `POST /auth/me/password` перевіряє поточний пароль (bcrypt) і правила надійності нового | TC-031, TC-032, TC-033 |
 
 ### 1.2 Нефункціональні вимоги
 
 | Вимога | Суть | Компоненти | Проєктне рішення | Верифікація |
 |---|---|---|---|---|
 | PERF-001 | Пошук ≤ 5 с при 10 одночасних користувачах | Room APIRouter, Room Management Service, PostgreSQL | Асинхронний FastAPI; фільтрація в SQL; складені індекси | PT-001 (сценарій QAS-1) |
-| PERF-002 | Нагадування ініціюється ≤ 60 с після тригера | Notification Scheduler, PostgreSQL | Інтервал опитування 30 с — удвічі менший за ліміт; індекс на `Notification(status, scheduled_time)` | PT-002 |
+| PERF-002 | Нагадування ініціюється ≤ 60 с після тригера | Notification Scheduler, PostgreSQL | Інтервал опитування 30 с (`services/scheduler.py`) — удвічі менший за ліміт; індекс `ix_notifications_status_scheduled` на `Notification(status, scheduled_time)` | PT-002 |
 | SEC-001 | Шифрування персональних даних, лише HTTPS, 0% доступу до чужих даних | Web SPA, усі APIRouter, User & Auth Service, PostgreSQL | HTTPS через reverse proxy (Nginx / Traefik); `pgcrypto` для `email` і `full_name`; RBAC (FR-002) | ST-001, ST-002 (сценарій QAS-3) |
 | REL-001 | 0 подвійних бронювань при ≥ 10 одночасних запитах | Booking Engine Service, PostgreSQL | Песимістичне блокування рядка в одній транзакції | RT-001 (сценарій QAS-2) |
 | REL-002 | ≥ 99% нагадувань відправлено, ≥ 3 retry з експоненційною затримкою | Notification Scheduler, External Email Gateway, PostgreSQL, Audit Log Service | Стан спроб у записі `Notification`; задачі в SQLAlchemyJobStore переживають перезапуск; окремий процес | RT-002 |
@@ -48,17 +49,17 @@
 
 | Компонент | Шар | Вимоги |
 |---|---|---|
-| Web SPA | Клієнт | FR-001, FR-003, FR-004, FR-005, SEC-001 |
-| Auth APIRouter | API | FR-001, FR-002, SEC-001 |
+| Web SPA | Клієнт | FR-001, FR-003, FR-004, FR-005, FR-017, SEC-001 |
+| Auth APIRouter | API | FR-001, FR-002, FR-017, SEC-001 |
 | Room APIRouter | API | FR-002, FR-003, FR-008, FR-009, FR-011, PERF-001, SEC-001 |
 | Booking APIRouter | API | FR-002, FR-005, FR-007, FR-010, FR-016, SEC-001 |
 | Admin APIRouter | API | FR-002, FR-011, FR-012, FR-013, SEC-001 |
-| User & Auth Service | Домен | FR-001, FR-002, FR-012, SEC-001 |
+| User & Auth Service | Домен | FR-001, FR-002, FR-012, FR-017, SEC-001 |
 | Room Management Service | Домен | FR-003, FR-005, FR-008, FR-009, FR-011, FR-012, FR-013, PERF-001 |
 | Booking Engine Service | Домен | FR-005, FR-006, FR-007, FR-010, FR-013, FR-016, REL-001 |
 | Audit Log Service | Домен | FR-007, FR-013, FR-015, REL-002 |
 | Notification Scheduler | Фоновий процес | FR-014, FR-015, PERF-002, REL-002 |
-| PostgreSQL | Дані | FR-001, FR-003–FR-016, PERF-001, PERF-002, SEC-001, REL-001, REL-002 |
+| PostgreSQL | Дані | FR-001, FR-003–FR-017, PERF-001, PERF-002, SEC-001, REL-001, REL-002 |
 | External Email Gateway | Зовнішній | FR-014, FR-015, REL-002 |
 
 ---

@@ -15,8 +15,11 @@ from models import (
     Booking,
     BookingStatus,
     EntityType,
+    ModerationStatus,
     Notification,
+    Room,
     TimeSlot,
+    User,
 )
 from services.exceptions import SlotNotFound, SlotUnavailable
 from services.notifications import compute_reminder_time
@@ -62,6 +65,10 @@ def create_booking(
             raise SlotNotFound(str(slot_id))
 
         if not slot.is_available:
+            raise SlotUnavailable(str(slot_id))
+
+        room = session.get(Room, slot.room_id)
+        if room is None or room.moderation_status != ModerationStatus.APPROVED:
             raise SlotUnavailable(str(slot_id))
 
         # Не дозволяємо бронювати слот, який уже почався або починається зараз.
@@ -121,8 +128,10 @@ def create_booking(
         session.flush()
 
         reminder_time = compute_reminder_time(slot_start, current_time)
+        client = session.get(User, client_id)
+        notifications_allowed = client is None or client.notifications_enabled
 
-        if reminder_time is not None:
+        if reminder_time is not None and notifications_allowed:
             session.add(
                 Notification(
                     booking_id=booking.id,
