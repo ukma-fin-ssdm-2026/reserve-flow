@@ -49,6 +49,9 @@ export const api = {
       method: "POST",
       body: { email, full_name: fullName, password, role },
     }),
+  microsoftConfig: () => request("/auth/microsoft/config"),
+  microsoftLogin: (idToken, nonce) =>
+    request("/auth/microsoft", { method: "POST", body: { id_token: idToken, nonce } }),
   getMe: (token) => request("/auth/me", { token }),
   updateMe: (token, fields) => request("/auth/me", { token, method: "PATCH", body: fields }),
   changePassword: (token, currentPassword, newPassword) =>
