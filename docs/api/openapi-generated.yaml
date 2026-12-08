@@ -2731,6 +2731,7 @@ components:
       enum:
       - BookingConfirmed
       - BookingRejected
+      - BookingReminder
       title: UserNotificationType
     UserOut:
       properties:

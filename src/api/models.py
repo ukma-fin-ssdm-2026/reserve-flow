@@ -62,6 +62,7 @@ class NotificationStatus(str, Enum):
 class UserNotificationType(str, Enum):
     BOOKING_CONFIRMED = "BookingConfirmed"
     BOOKING_REJECTED = "BookingRejected"
+    BOOKING_REMINDER = "BookingReminder"
 
 
 class ActorType(str, Enum):
@@ -197,6 +198,9 @@ class Booking(SQLModel, table=True):
 
 class Notification(SQLModel, table=True):
     __tablename__ = "notifications"
+    __table_args__ = (
+        Index("ix_notifications_status_scheduled", "status", "scheduled_time"),  # PERF-002
+    )
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     booking_id: uuid.UUID = Field(

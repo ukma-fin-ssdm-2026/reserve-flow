@@ -10,7 +10,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Path, Query, Response, status
-from sqlmodel import Session, func, select, update
+from sqlmodel import Session, delete, func, select, update
 
 from config import API_PREFIX
 from db import get_session
@@ -22,6 +22,8 @@ from models import (
     AuditLog,
     Booking,
     EntityType,
+    Notification,
+    NotificationStatus,
     Room,
     TimeSlot,
     User,
@@ -395,6 +397,14 @@ def _save_booking_status(
 
         if notification is not None:
             session.add(notification)
+
+        if target_status in (BookingStatus.CANCELLED, BookingStatus.REJECTED):
+            session.exec(
+                delete(Notification).where(
+                    Notification.booking_id == booking_id,
+                    Notification.status == NotificationStatus.PENDING,
+                )
+            )
 
         session.commit()
     except Exception:

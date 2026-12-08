@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src" / "api"))
 # у репозиторії немає жодного секрету (ADR-003, detect-secrets).
 os.environ.setdefault("JWT_SECRET", secrets.token_urlsafe(48))
 os.environ.setdefault("SEED_USER_PASSWORD", secrets.token_urlsafe(16))
+os.environ.setdefault("REMINDER_SCHEDULER_ENABLED", "0")
 
 from db import get_session, make_engine  # noqa: E402
 from main import app  # noqa: E402
