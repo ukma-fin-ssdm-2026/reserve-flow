@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { getMessages, translateErrorWithDetails } from "../i18n.js";
-import { passwordProblems } from "./Register.jsx";
+import { passwordProblems } from "../password.js";
 
 /** Сторінка «Мій акаунт» (FR-017): ім'я, нагадування (FR-014), зміна пароля. */
 export default function Account({ session, lang = "uk", onUserUpdate }) {
@@ -71,7 +71,7 @@ export default function Account({ session, lang = "uk", onUserUpdate }) {
     }
     const problems = passwordProblems(newPassword);
     if (problems.length) {
-      setPasswordMsg({ ok: false, text: problems.map((code) => t.register[code]).join(" ") });
+      setPasswordMsg({ ok: false, text: problems.map((code) => t.password[code]).join(" ") });
       return;
     }
     setSavingPassword(true);
@@ -159,7 +159,7 @@ export default function Account({ session, lang = "uk", onUserUpdate }) {
           />
         </label>
         <p id="new-password-hint" className="hint">
-          {t.register.passwordHint}
+          {t.password.passwordHint}
         </p>
         <label>
           {a.confirmPassword}

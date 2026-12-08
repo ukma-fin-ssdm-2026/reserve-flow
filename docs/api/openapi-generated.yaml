@@ -29,49 +29,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HealthOut'
-  /api/v1/auth/register:
-    post:
-      tags:
-      - auth
-      summary: Зареєструватися
-      description: 'Створює обліковий запис клієнта (`Client`, за замовчуванням) або
-        постачальника (`Provider`) і одразу повертає JWT — окремо входити не потрібно.
-        Дозволена лише корпоративна пошта домену `@ukma.edu.ua`. Зареєструватися адміністратором
-        не можна.
-
-
-        Пароль: щонайменше 8 символів, хоча б одна літера й одна цифра, не більше
-        72 байтів у UTF-8. Зберігається лише bcrypt-хеш.
-
-
-        Email уже зайнятий (без урахування регістру) → `409 EMAIL_ALREADY_USED`; слабкий
-        пароль, некоректний email, ім''я чи роль → `422 VALIDATION_ERROR`.'
-      operationId: register_api_v1_auth_register_post
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/RegisterRequest'
-        required: true
-      responses:
-        '201':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TokenOut'
-        '409':
-          description: Конфлікт стану ресурсу
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '422':
-          description: Помилка валідації вхідних даних
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
   /api/v1/auth/token:
     post:
       tags:
@@ -1594,6 +1551,77 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/admin/users/{user_id}/role:
+    patch:
+      tags:
+      - admin
+      summary: Змінити роль користувача
+      description: 'Призначає користувачу роль `Client`, `Provider` або `Admin` (FR-001,
+        FR-012). Самостійно обрати роль не можна: кожен новий користувач — клієнт,
+        а постачальника чи адміністратора призначає адміністратор. Зміна фіксується
+        в журналі дій (`UserRoleChanged`), а наявні токени користувача одразу стають
+        недійсними (`401`), тож він входить знову вже з новою роллю.
+
+
+        Та сама роль — без змін і без запису в журнал. Спроба змінити власну роль
+        або роль іншого адміністратора → `403 FORBIDDEN`.'
+      operationId: update_admin_user_role_api_v1_admin_users__user_id__role_patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          description: ID користувача
+          title: User Id
+        description: ID користувача
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserRoleUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserOut'
+        '401':
+          description: Немає токена або токен недійсний
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Недостатньо прав або ресурс належить іншому користувачу
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ресурс не знайдено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Помилка валідації вхідних даних
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Сервіс тимчасово недоступний (БД не відповіла вчасно), повторіть
+            пізніше
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 components:
   schemas:
     ActorType:
@@ -1654,6 +1682,7 @@ components:
       - RoomRejected
       - UserBlocked
       - UserUnblocked
+      - UserRoleChanged
       - NotificationFailed
       title: AuditAction
     AuditLogOut:
@@ -2280,50 +2309,6 @@ components:
         Email і роль тут змінити не можна: email — логін (зміна потребує підтвердження),
 
         роль самому собі не підвищують.'
-    RegisterRequest:
-      properties:
-        email:
-          type: string
-          format: email
-          title: Email
-          description: Корпоративний email домену `@ukma.edu.ua`; має бути унікальним
-            (без урахування регістру)
-          examples:
-          - student@ukma.edu.ua
-        full_name:
-          type: string
-          maxLength: 100
-          minLength: 2
-          title: Full Name
-          description: Ім'я та прізвище (2–100 символів)
-          examples:
-          - Олена Петренко
-        password:
-          type: string
-          maxLength: 128
-          minLength: 1
-          title: Password
-          description: 'Пароль: щонайменше 8 символів, хоча б одна літера й одна цифра,
-            не більше 72 байтів у UTF-8 (обмеження bcrypt)'
-          examples:
-          - your-password1
-        role:
-          type: string
-          enum:
-          - Client
-          - Provider
-          title: Role
-          description: 'Роль нового користувача: `Client` (за замовчуванням) або `Provider`'
-          default: Client
-          examples:
-          - Client
-      type: object
-      required:
-      - email
-      - full_name
-      - password
-      title: RegisterRequest
-      description: Дані для самостійної реєстрації (FR-001).
     Role:
       type: string
       enum:
@@ -2774,6 +2759,16 @@ components:
       - role
       title: UserOut
       description: Публічні дані поточного користувача.
+    UserRoleUpdate:
+      properties:
+        role:
+          $ref: '#/components/schemas/Role'
+          description: 'Нова роль: `Client`, `Provider` або `Admin`'
+      type: object
+      required:
+      - role
+      title: UserRoleUpdate
+      description: Запит адміністратора на зміну ролі користувача (FR-001, FR-012).
   securitySchemes:
     HTTPBearer:
       type: http

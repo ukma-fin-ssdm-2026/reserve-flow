@@ -68,30 +68,15 @@ const DICT = {
     "Microsoft sign-in failed. Please try again.",
   ],
   testAccounts: ["Тестові акаунти:", "Test accounts:"],
-  noAccount: ["Немає акаунта?", "No account yet?"],
-  toRegister: ["Зареєструватися", "Sign up"],
-  register: {
-    title: ["Реєстрація", "Sign up"],
-    fullName: ["Ім'я та прізвище", "Full name"],
-    role: ["Я хочу", "I want to"],
-    roleClient: ["бронювати приміщення (клієнт)", "book rooms (client)"],
-    roleProvider: ["надавати приміщення (постачальник)", "offer rooms (provider)"],
-    ukmaEmailHint: [
-      "Використовуйте корпоративну пошту @ukma.edu.ua.",
-      "Use your corporate @ukma.edu.ua email address.",
-    ],
-    ukmaEmailRequired: [
-      "Реєстрація дозволена лише з корпоративною поштою @ukma.edu.ua.",
-      "Registration is only allowed with a @ukma.edu.ua email address.",
-    ],
+  newAccountHint: [
+    "Новий акаунт створюється під час першого входу через Microsoft. Роль постачальника чи адміністратора призначає адміністратор.",
+    "A new account is created on your first Microsoft sign-in. Provider or admin roles are granted by an administrator.",
+  ],
+  password: {
     passwordHint: [
       "Щонайменше 8 символів, хоча б одна літера й одна цифра.",
       "At least 8 characters, including a letter and a digit.",
     ],
-    submit: ["Зареєструватися", "Sign up"],
-    submitting: ["Реєстрація…", "Signing up…"],
-    haveAccount: ["Вже маєте акаунт?", "Already have an account?"],
-    toLogin: ["Увійти", "Sign in"],
     tooShort: ["Пароль має містити щонайменше 8 символів.", "Password must be at least 8 characters."],
     noLetter: ["Пароль має містити хоча б одну літеру.", "Password must contain a letter."],
     noDigit: ["Пароль має містити хоча б одну цифру.", "Password must contain a digit."],
@@ -278,6 +263,11 @@ const DICT = {
     confirmBlock: ["Підтвердити блокування", "Confirm block"],
     blockReasonPlaceholder: ["Причина (необов'язково)", "Reason (optional)"],
     adminProtected: ["Адміністратор захищений", "Admin protected"],
+    roleChangeLabel: ["Змінити роль", "Change role"],
+    roleChangedNotice: fmt(
+      "Роль змінено на «{0}». Користувач увійде знову вже з новою роллю.",
+      "Role changed to “{0}”. The user will sign in again with the new role.",
+    ),
     blockedNotice: [
       "Користувача заблоковано — активні сесії анульовано.",
       "User blocked — active sessions revoked.",
@@ -306,6 +296,7 @@ const DICT = {
       RoomApproved: ["Погодження приміщення", "Room approved"],
       RoomRejected: ["Відхилення приміщення", "Room rejected"],
       UserBlocked: ["Блокування користувача", "User blocked"],
+      UserRoleChanged: ["Зміна ролі користувача", "User role changed"],
       UserUnblocked: ["Розблокування користувача", "User unblocked"],
       NotificationFailed: ["Помилка сповіщення", "Notification failed"],
     },

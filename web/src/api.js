@@ -44,11 +44,6 @@ export async function request(path, { token, method = "GET", body, query } = {})
 export const api = {
   login: (email, password) =>
     request("/auth/token", { method: "POST", body: { email, password } }),
-  register: ({ email, fullName, password, role }) =>
-    request("/auth/register", {
-      method: "POST",
-      body: { email, full_name: fullName, password, role },
-    }),
   microsoftConfig: () => request("/auth/microsoft/config"),
   microsoftLogin: (idToken, nonce) =>
     request("/auth/microsoft", { method: "POST", body: { id_token: idToken, nonce } }),
@@ -100,6 +95,8 @@ export const api = {
       method: "PATCH",
       body: reason ? { is_blocked: isBlocked, reason } : { is_blocked: isBlocked },
     }),
+  setUserRole: (token, userId, role) =>
+    request(`/admin/users/${userId}/role`, { token, method: "PATCH", body: { role } }),
   listNotifications: (token, query) => request("/notifications", { token, query }),
   markNotificationRead: (token, notificationId, isRead = true) =>
     request(`/notifications/${notificationId}`, {

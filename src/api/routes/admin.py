@@ -13,19 +13,21 @@ from db import get_session
 from deps import CurrentUser, require_role
 from errors import AppError, ErrorCode, error_responses
 from models import AuditAction, AuditLog, EntityType, ModerationStatus, Room, User
+from models import Role as UserRole
 from schemas.audit import AuditLogOut
-from schemas.auth import AdminUserOut, Role, UserBlockUpdate
+from schemas.auth import AdminUserOut, Role, UserBlockUpdate, UserRoleUpdate
 from schemas.common import Page, PaginationParams, page_of, pagination_params
 from schemas.rooms import ModerationStatusEnum, RoomModerationIn, RoomOut
 from services.exceptions import (
     CannotBlockAdmin,
+    CannotChangeAdminRole,
     InvalidRoomModerationTransition,
     RoomNotFound,
     UserNotFound,
 )
 from services.email import notify_user_by_email
 from services.rooms import load_rooms_context, moderate_room, room_to_out
-from services.users import set_user_blocked
+from services.users import set_user_blocked, set_user_role
 
 # Доступ виключно для адміністратора (FR-002, SEC-001): без токена -> 401, інша роль -> 403.
 router = APIRouter(
@@ -289,6 +291,47 @@ def update_admin_user_block(
         body=body,
         entity_id=user.id,
     )
+    return _user_to_admin_out(user)
+
+
+@router.patch(
+    "/users/{user_id}/role",
+    response_model=AdminUserOut,
+    summary="Змінити роль користувача",
+    description=(
+        "Призначає користувачу роль `Client`, `Provider` або `Admin` (FR-001, FR-012). "
+        "Самостійно обрати роль не можна: кожен новий користувач — клієнт, а постачальника "
+        "чи адміністратора призначає адміністратор. Зміна фіксується в журналі дій "
+        "(`UserRoleChanged`), а наявні токени користувача одразу стають недійсними (`401`), "
+        "тож він входить знову вже з новою роллю.\n\n"
+        "Та сама роль — без змін і без запису в журнал. Спроба змінити власну роль "
+        "або роль іншого адміністратора → `403 FORBIDDEN`."
+    ),
+    responses=error_responses(401, 403, 404, 422, 503),
+)
+def update_admin_user_role(
+    user_id: Annotated[UUID, Path(description="ID користувача")],
+    payload: UserRoleUpdate,
+    current_user: CurrentUser,
+    session: Annotated[Session, Depends(get_session)],
+) -> AdminUserOut:
+    try:
+        user = set_user_role(
+            session,
+            user_id,
+            role=UserRole(payload.role.value),
+            admin_id=UUID(str(current_user.id)),
+        )
+    except UserNotFound:
+        raise AppError(
+            status.HTTP_404_NOT_FOUND, ErrorCode.NOT_FOUND, "Користувача не знайдено"
+        ) from None
+    except CannotChangeAdminRole:
+        raise AppError(
+            status.HTTP_403_FORBIDDEN,
+            ErrorCode.FORBIDDEN,
+            "Неможливо змінити власну роль або роль адміністратора",
+        ) from None
     return _user_to_admin_out(user)
 
 

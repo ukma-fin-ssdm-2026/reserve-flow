@@ -51,7 +51,7 @@ SPA звертається до API через HTTPS/REST з використа�
 Серверна частина поділена на 3 внутрішні шари (Layered Architecture):
 
 1. **API & Security Layer (FastAPI APIRouters):**
-   * `Auth APIRouter`: обробка автентифікації, видача JWT, реєстрація (FR-001, FR-002).
+   * `Auth APIRouter`: обробка автентифікації, видача JWT, вхід через Microsoft (FR-001, FR-002).
    * `Room APIRouter`: пошук, фільтрація приміщень, подача запитів на додавання кімнат та керування статусом слотів (FR-003, FR-008, FR-009, FR-011).
    * `Booking APIRouter`: створення, перегляд, скасування бронювань, а також підтвердження / відхилення заявок постачальником (FR-005, FR-007, FR-010).
    * `Admin APIRouter`: панель управління користувачами, модерація кімнат, перегляд системних логів (FR-011, FR-012, FR-013).
@@ -101,7 +101,8 @@ SPA звертається до API через HTTPS/REST з використа�
 | Роутер | Операція | Роль | Вхід | Успіх | Помилки | Вимоги |
 |---|---|---|---|---|---|---|
 | Auth | `POST /api/v1/auth/token` <!-- раніше: POST /api/auth/login --> | — | `email`, `password` | `200` + `access_token` (JWT) | `401` невірні дані, `403` акаунт заблоковано | FR-001, FR-012, D-06 |
-| Auth | `POST /api/v1/auth/register` <!-- раніше: POST /api/auth/register --> | — | `email`, `full_name`, `password`, `role` (`Client` / `Provider`; `Admin` не можна) | `201` + `access_token` (JWT) і профіль | `409` EMAIL_ALREADY_USED, `422` слабкий пароль чи некоректні поля | FR-001, SEC-001 |
+| Auth | `POST /api/v1/auth/microsoft` <!-- замінило POST /api/v1/auth/register у 1.2.0 --> | — | `id_token`, `nonce` | `200` + `access_token` (JWT) і профіль; перший вхід створює клієнта | `401` недійсний токен, `403` не `@ukma.edu.ua` чи заблокований, `503` вхід вимкнено | FR-001, SEC-001 |
+| Admin | `PATCH /api/v1/admin/users/{id}/role` | Admin | `role` (`Client` / `Provider` / `Admin`) | `200` + профіль користувача | `403` власна роль чи роль адміністратора, `404`, `422` | FR-001, FR-012 |
 | Auth | `GET /api/v1/auth/me` | Будь-яка (з токеном) | — | `200` + `UserOut` (зокрема `notifications_enabled`) | `401` | FR-001, FR-017 |
 | Auth | `PATCH /api/v1/auth/me` | Будь-яка (з токеном) | `full_name`, `notifications_enabled` (хоча б одне; email і роль — ні) | `200` + `UserOut` | `401`, `422` | FR-017, FR-014 |
 | Auth | `POST /api/v1/auth/me/password` | Будь-яка (з токеном) | `current_password`, `new_password` | `204` | `400` INVALID_CURRENT_PASSWORD, `401`, `422` слабкий пароль | FR-017, SEC-001 |
@@ -126,7 +127,7 @@ APIRouter не працює з БД напряму: він викликає оп
 
 | Сервіс | Операція | Викликає | Результат / виняток | Вимоги |
 |---|---|---|---|---|
-| User & Auth Service | `register(email, full_name, password, role)` | Auth APIRouter | `User` / `EmailAlreadyUsed` | FR-001 |
+| User & Auth Service | `get_or_create_microsoft_user(email, full_name)`, `set_user_role(user_id, role, admin_id)` | Auth / Admin APIRouter | `User` / `CannotChangeAdminRole`, `UserNotFound` | FR-001, FR-012 |
 | User & Auth Service | `update_profile(user_id, full_name, notifications_enabled)` | Auth APIRouter | `User` | FR-017 |
 | User & Auth Service | `change_password(user_id, current_password, new_password)` | Auth APIRouter | — / `InvalidCurrentPassword`, `WeakPassword` | FR-017, SEC-001 |
 | User & Auth Service | `authenticate(email, password)` | Auth APIRouter | JWT / `InvalidCredentials`, `UserBlocked` | FR-001, FR-012 |
