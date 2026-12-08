@@ -32,6 +32,7 @@ describe("i18n (FR-004)", () => {
       "register",
       "account",
       "rooms",
+      "users",
     ]) {
       expect(Object.keys(MESSAGES.en[section]).sort()).toEqual(
         Object.keys(MESSAGES.uk[section]).sort()

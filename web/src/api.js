@@ -90,4 +90,11 @@ export const api = {
         : { is_available: false, closure_reason: closureReason },
     }),
   listAuditLogs: (token, query) => request("/admin/audit-logs", { token, query }),
+  listAdminUsers: (token, query) => request("/admin/users", { token, query }),
+  setUserBlocked: (token, userId, isBlocked, reason) =>
+    request(`/admin/users/${userId}`, {
+      token,
+      method: "PATCH",
+      body: reason ? { is_blocked: isBlocked, reason } : { is_blocked: isBlocked },
+    }),
 };

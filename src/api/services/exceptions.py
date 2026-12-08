@@ -42,3 +42,11 @@ class RoomAlreadyExists(Exception):
 
 class InvalidRoomModerationTransition(Exception):
     """Приміщення не перебуває у стані очікування модерації (-> 409 INVALID_STATUS_TRANSITION)."""
+
+
+class UserNotFound(Exception):
+    """Користувача з таким id не існує (-> 404 NOT_FOUND)."""
+
+
+class CannotBlockAdmin(Exception):
+    """Спроба заблокувати власний акаунт або іншого адміністратора (-> 403 FORBIDDEN)."""

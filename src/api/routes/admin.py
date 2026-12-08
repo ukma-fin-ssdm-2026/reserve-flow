@@ -14,11 +14,17 @@ from deps import CurrentUser, require_role
 from errors import AppError, ErrorCode, error_responses
 from models import AuditAction, AuditLog, EntityType, ModerationStatus, Room, User
 from schemas.audit import AuditLogOut
-from schemas.auth import Role
+from schemas.auth import AdminUserOut, Role, UserBlockUpdate
 from schemas.common import Page, PaginationParams, page_of, pagination_params
 from schemas.rooms import ModerationStatusEnum, RoomModerationIn, RoomOut
-from services.exceptions import InvalidRoomModerationTransition, RoomNotFound
+from services.exceptions import (
+    CannotBlockAdmin,
+    InvalidRoomModerationTransition,
+    RoomNotFound,
+    UserNotFound,
+)
 from services.rooms import load_rooms_context, moderate_room, room_to_out
+from services.users import set_user_blocked
 
 # Доступ виключно для адміністратора (FR-002, SEC-001): без токена -> 401, інша роль -> 403.
 router = APIRouter(
@@ -178,6 +184,86 @@ def moderate_room_request(
 
     emails, reasons = load_rooms_context(session, [room])
     return room_to_out(room, emails, reasons)
+
+
+def _user_to_admin_out(user: User) -> AdminUserOut:
+    return AdminUserOut(
+        id=str(user.id),
+        email=user.email,
+        full_name=user.full_name,
+        role=Role(user.role.value),
+        is_blocked=user.is_blocked,
+    )
+
+
+@router.get(
+    "/users",
+    response_model=Page[AdminUserOut],
+    summary="Список користувачів для адміністрування",
+    description=(
+        "Повертає сторінку облікових записів користувачів із фільтрами за роллю та статусом "
+        "блокування (US-008, FR-012). Доступно лише для ролі `Admin`."
+    ),
+    responses=error_responses(401, 403, 422, 503),
+)
+def list_admin_users(
+    session: Annotated[Session, Depends(get_session)],
+    params: Annotated[PaginationParams, Depends(pagination_params)],
+    role: Annotated[Role | None, Query(description="Фільтр за роллю користувача")] = None,
+    is_blocked: Annotated[bool | None, Query(description="Фільтр за статусом блокування")] = None,
+) -> Page[AdminUserOut]:
+    stmt = select(User)
+    if role is not None:
+        stmt = stmt.where(User.role == role.value)
+    if is_blocked is not None:
+        stmt = stmt.where(User.is_blocked == is_blocked)
+
+    total = session.exec(select(func.count()).select_from(stmt.subquery())).one()
+    rows = session.exec(
+        stmt.order_by(User.is_blocked.desc(), User.email, User.id)
+        .offset(params.offset)
+        .limit(params.limit)
+    ).all()
+    return page_of([_user_to_admin_out(u) for u in rows], params, total)
+
+
+@router.patch(
+    "/users/{user_id}",
+    response_model=AdminUserOut,
+    summary="Заблокувати або розблокувати користувача",
+    description=(
+        "Змінює прапорець `is_blocked` облікового запису користувача (US-008, FR-012, D-03). "
+        "Заблокований користувач миттєво втрачає доступ за наявним токеном (`401`) і не може "
+        "увійти знову (`403`).\n\n"
+        "Спроба заблокувати власний акаунт або іншого адміністратора → `403 FORBIDDEN`."
+    ),
+    responses=error_responses(401, 403, 404, 422, 503),
+)
+def update_admin_user_block(
+    user_id: Annotated[UUID, Path(description="ID користувача")],
+    payload: UserBlockUpdate,
+    current_user: CurrentUser,
+    session: Annotated[Session, Depends(get_session)],
+) -> AdminUserOut:
+    try:
+        user = set_user_blocked(
+            session,
+            user_id,
+            is_blocked=payload.is_blocked,
+            admin_id=UUID(str(current_user.id)),
+            reason=payload.reason,
+        )
+    except UserNotFound:
+        raise AppError(
+            status.HTTP_404_NOT_FOUND, ErrorCode.NOT_FOUND, "Користувача не знайдено"
+        ) from None
+    except CannotBlockAdmin:
+        raise AppError(
+            status.HTTP_403_FORBIDDEN,
+            ErrorCode.FORBIDDEN,
+            "Неможливо заблокувати акаунт адміністратора",
+        ) from None
+    return _user_to_admin_out(user)
 
 
 # Використання ШІ: роутер підготовлено за допомогою ШІ Gemini;
