@@ -201,6 +201,7 @@ RESERVE_FLOW_ROLE=provider python src/api/mcp_server.py
 | 8 | Рефакторинг | [звіт SonarQube Cloud](docs/refactoring/sonarcloud-report.md), [CHANGELOG](CHANGELOG.md) | [`Labs/Lab08/`](Labs/Lab08/) |
 | 9 | Надійність | [пошук ризиків](docs/reliability/scavenger-hunt.md), [звіт про надійність](docs/reliability/reliability-report.md), [тести надійності](tests/reliability/) | [`Labs/Lab09/`](Labs/Lab09/) |
 | 10 | Аналітика CI/CD (DORA) | [сирі дані запусків](docs/ci-cd/metrics-raw.md), [звіт DORA і план покращень](docs/ci-cd/dora-summary.md), [докази](docs/ci-cd/evidence/) | [`Labs/Lab10/`](Labs/Lab10/) |
+| 11 | Фінальний захист | [фінальний звіт](Labs/final-report.md), [реліз `v1.2.0`](https://github.com/ukma-fin-ssdm-2026/reserve-flow/releases/tag/v1.2.0), [вебінтерфейс](https://ukma-fin-ssdm-2026.github.io/reserve-flow/app/), есе-рефлексії `Labs/reflection_*.md` | [`Labs/`](Labs/) |
 | — | Проміжне оцінювання | [розгортання і демо](Labs/midterm-presentation.txt) | — |
 
 ## Робочий процес
