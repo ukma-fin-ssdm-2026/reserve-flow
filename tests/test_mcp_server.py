@@ -30,6 +30,8 @@ EXPECTED_TOOLS = {
     "post_my_password_api_v1_auth_me_password_post": (  # pragma: allowlist secret
         "change_my_password"
     ),
+    "microsoft_config_api_v1_auth_microsoft_config_get": "microsoft_login_config",
+    "microsoft_login_api_v1_auth_microsoft_post": "microsoft_login",
     "search_slots_api_v1_slots_get": "search_slots",
     "patch_slot_api_v1_slots__slot_id__patch": "update_slot_availability",
     "list_rooms_api_v1_rooms_get": "list_rooms",
