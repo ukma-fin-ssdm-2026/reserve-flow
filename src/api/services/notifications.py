@@ -1,5 +1,8 @@
-"""Сервіс сповіщень: нагадування за N годин (FR-014, US-005) і сповіщення статусу (TC-010)."""
+"""Сервіс сповіщень: нагадування за N годин (FR-014, US-005), сповіщення статусу (TC-010)
+і повторні спроби відправки нагадувань з експоненційною затримкою (FR-015, REL-002)."""
 
+import logging
+import os
 from datetime import datetime, timedelta, timezone
 
 from sqlmodel import Session, select, update
@@ -16,10 +19,34 @@ from models import (
     UserNotification,
     UserNotificationType,
 )
-from services.email import notify_user_by_email
+from services.email import is_valid_email_address, notify_user_by_email
+
+logger = logging.getLogger("reserve_flow.notifications")
 
 # FR-014: нагадування за N годин до початку. N у вимогах не визначено — тимчасово 24 год.
 REMINDER_LEAD = timedelta(hours=24)
+
+# FR-015, REL-002: після невдалої спроби — щонайменше 3 повторні з експоненційною затримкою
+# (за замовчуванням 1, 2, 4 хв). Кожна невдала спроба вже фіксується в AuditLog
+# (`NotificationFailed`, services/email.py); після останньої нагадування стає Failed.
+MAX_REMINDER_RETRIES = 3
+DEFAULT_RETRY_BASE_SECONDS = 60.0
+
+
+def get_retry_base_seconds() -> float:
+    """Базова затримка першої повторної спроби (змінна REMINDER_RETRY_BASE_SECONDS)."""
+    try:
+        value = float(os.getenv("REMINDER_RETRY_BASE_SECONDS", "") or DEFAULT_RETRY_BASE_SECONDS)
+    except ValueError:
+        return DEFAULT_RETRY_BASE_SECONDS
+    return value if value > 0 else DEFAULT_RETRY_BASE_SECONDS
+
+
+def retry_delay(retry_number: int, base_seconds: float | None = None) -> timedelta:
+    """Затримка перед повторною спробою номер `retry_number` (1, 2, 3…): base · 2^(n-1)."""
+    base = get_retry_base_seconds() if base_seconds is None else base_seconds
+    return timedelta(seconds=base * 2 ** (retry_number - 1))
+
 
 _ACTIVE_BOOKING_STATUSES = (BookingStatus.PENDING, BookingStatus.CONFIRMED)
 
@@ -140,17 +167,24 @@ def _dispatch_single_reminder(session: Session, reminder: Notification, now: dat
     msg_ua = f"Нагадування про майбутнє бронювання{ua_suffix}."
     msg_en = f"Reminder about your upcoming booking{en_suffix}."
 
-    session.add(
-        UserNotification(
-            user_id=client.id,
-            booking_id=booking.id,
-            event_type=UserNotificationType.BOOKING_REMINDER,
-            message_ua=msg_ua,
-            message_en=msg_en,
-            is_read=False,
+    # Внутрішнє сповіщення — лише під час першої спроби: повторні стосуються тільки email.
+    if reminder.retry_count == 0:
+        session.add(
+            UserNotification(
+                user_id=client.id,
+                booking_id=booking.id,
+                event_type=UserNotificationType.BOOKING_REMINDER,
+                message_ua=msg_ua,
+                message_en=msg_en,
+                is_read=False,
+            )
         )
-    )
     session.commit()
+
+    if not is_valid_email_address(client.email):
+        # Повторна спроба тут не допоможе: адресу треба виправити.
+        _finish_failed(session, reminder.id, "некоректна адреса отримувача")
+        return True
 
     delivered = notify_user_by_email(
         session,
@@ -160,14 +194,41 @@ def _dispatch_single_reminder(session: Session, reminder: Notification, now: dat
         entity_id=reminder.id,
     )
     if not delivered:
-        db_reminder = session.get(Notification, reminder.id)
-        if db_reminder is not None:
-            db_reminder.status = NotificationStatus.FAILED
-            db_reminder.retry_count += 1
-            session.add(db_reminder)
-            session.commit()
+        _schedule_retry_or_fail(session, reminder.id, now)
 
     return True
+
+
+def _finish_failed(session: Session, reminder_id, reason: str) -> None:
+    db_reminder = session.get(Notification, reminder_id)
+    if db_reminder is None:
+        return
+    db_reminder.status = NotificationStatus.FAILED
+    session.add(db_reminder)
+    session.commit()
+    logger.warning("Нагадування %s не доставлено: %s", reminder_id, reason)
+
+
+def _schedule_retry_or_fail(session: Session, reminder_id, now: datetime) -> None:
+    """FR-015, REL-002: повертає нагадування в чергу з експоненційною затримкою
+    або, якщо повторні спроби вичерпано, позначає його Failed."""
+    db_reminder = session.get(Notification, reminder_id)
+    if db_reminder is None:
+        return
+    if db_reminder.retry_count >= MAX_REMINDER_RETRIES:
+        _finish_failed(session, reminder_id, f"вичерпано {MAX_REMINDER_RETRIES} повторні спроби")
+        return
+    db_reminder.retry_count += 1
+    db_reminder.status = NotificationStatus.PENDING
+    db_reminder.scheduled_time = now + retry_delay(db_reminder.retry_count)
+    session.add(db_reminder)
+    session.commit()
+    logger.info(
+        "Нагадування %s: повторна спроба %d о %s",
+        reminder_id,
+        db_reminder.retry_count,
+        db_reminder.scheduled_time.isoformat(),
+    )
 
 
 def process_due_reminders(session: Session, now: datetime | None = None) -> int:
