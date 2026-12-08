@@ -196,7 +196,75 @@ function AdminModerationControls({ roomId, rejectDraft, setRejectDraft, onDecide
   );
 }
 
-function RoomRow({ room, role, lang, t, rejectDraft, setRejectDraft, onEdit, onDecide }) {
+function AdminProviderControls({ room, providers, draft, setDraft, onAssign, t }) {
+  const candidates = (providers || []).filter((p) => p.id !== room.provider_id);
+
+  if (draft?.roomId !== room.id) {
+    return (
+      <button
+        className={room.provider_blocked ? "" : "secondary"}
+        onClick={() => setDraft({ roomId: room.id, providerId: "" })}
+      >
+        {t.rooms.changeProviderAction}
+      </button>
+    );
+  }
+
+  if (providers && candidates.length === 0) {
+    return (
+      <span className="inline">
+        <span className="muted">{t.rooms.noActiveProviders}</span>
+        <button type="button" className="secondary" onClick={() => setDraft(null)}>
+          {t.bookings.back}
+        </button>
+      </span>
+    );
+  }
+
+  return (
+    <form
+      className="inline"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onAssign(room.id, draft.providerId);
+      }}
+    >
+      <select
+        aria-label={t.rooms.newProviderLabel}
+        value={draft.providerId}
+        onChange={(e) => setDraft({ roomId: room.id, providerId: e.target.value })}
+        disabled={!providers}
+        required
+      >
+        <option value="">{t.rooms.newProviderLabel}</option>
+        {candidates.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.full_name} ({p.email})
+          </option>
+        ))}
+      </select>
+      <button type="submit">{t.rooms.assignProviderAction}</button>
+      <button type="button" className="secondary" onClick={() => setDraft(null)}>
+        {t.bookings.back}
+      </button>
+    </form>
+  );
+}
+
+function RoomRow({
+  room,
+  role,
+  lang,
+  t,
+  rejectDraft,
+  setRejectDraft,
+  onEdit,
+  onDecide,
+  providers,
+  providerDraft,
+  setProviderDraft,
+  onAssign,
+}) {
   const isAdmin = role === "Admin";
   const displayName = lang === "en" && room.name_en ? room.name_en : room.name_ua;
   const badgeClass = MODERATION_BADGE[room.moderation_status] || "badge";
@@ -209,6 +277,9 @@ function RoomRow({ room, role, lang, t, rejectDraft, setRejectDraft, onEdit, onD
         <div className="when">
           <strong className="purpose">{displayName}</strong>
           <span className={badgeClass}>{statusText}</span>
+          {room.provider_blocked && (
+            <span className="badge badge-rejected">{t.rooms.frozenBadge}</span>
+          )}
         </div>
         <div className="muted">{formatRoomSubtitle(room, lang, t)}</div>
         {extraLine && <div className="muted">{extraLine}</div>}
@@ -228,6 +299,16 @@ function RoomRow({ room, role, lang, t, rejectDraft, setRejectDraft, onEdit, onD
             t={t}
           />
         )}
+        {isAdmin && rejectDraft?.id !== room.id && (
+          <AdminProviderControls
+            room={room}
+            providers={providers}
+            draft={providerDraft}
+            setDraft={setProviderDraft}
+            onAssign={onAssign}
+            t={t}
+          />
+        )}
       </div>
     </li>
   );
@@ -236,7 +317,9 @@ function RoomRow({ room, role, lang, t, rejectDraft, setRejectDraft, onEdit, onD
 /**
  * Керування приміщеннями та їх модерація (FR-011, US-001):
  * - Постачальник подає запити на додавання або редагування власних приміщень;
- * - Адміністратор переглядає запити постачальників, погоджує або відхиляє їх із причиною.
+ * - Адміністратор переглядає запити постачальників, погоджує або відхиляє їх із причиною
+ *   і призначає приміщенню іншого постачальника — так розморожуються приміщення
+ *   заблокованого постачальника (FR-012).
  */
 export default function RoomManager({ session, lang = "uk" }) {
   const { access_token: token, user } = session;
@@ -250,6 +333,8 @@ export default function RoomManager({ session, lang = "uk" }) {
   const [savingForm, setSavingForm] = useState(false);
   const [formState, setFormState] = useState(null);
   const [rejectDraft, setRejectDraft] = useState(null);
+  const [providerDraft, setProviderDraft] = useState(null); // { roomId, providerId }
+  const [providers, setProviders] = useState(null); // активні постачальники для адміна
   const t = getMessages(lang);
 
   const loadRooms = useCallback(
@@ -292,6 +377,38 @@ export default function RoomManager({ session, lang = "uk" }) {
       setError(translateErrorWithDetails(err, lang));
     } finally {
       setSavingForm(false);
+    }
+  }
+
+  async function openProviderDraft(draft) {
+    setProviderDraft(draft);
+    if (!draft || providers) return;
+    try {
+      const result = await api.listAdminUsers(token, {
+        role: "Provider",
+        is_blocked: "false",
+        limit: 100,
+      });
+      setProviders(result.items);
+    } catch (err) {
+      setProviderDraft(null);
+      setError(translateErrorWithDetails(err, lang));
+    }
+  }
+
+  async function handleAssignProvider(roomId, providerId) {
+    setError("");
+    setNotice("");
+    try {
+      const updated = await api.reassignRoomProvider(token, roomId, providerId);
+      setPage((prev) => ({
+        ...prev,
+        items: prev.items.map((r) => (r.id === updated.id ? updated : r)),
+      }));
+      setProviderDraft(null);
+      setNotice(t.rooms.providerChangedNotice);
+    } catch (err) {
+      setError(translateErrorWithDetails(err, lang));
     }
   }
 
@@ -368,6 +485,10 @@ export default function RoomManager({ session, lang = "uk" }) {
                 setRejectDraft={setRejectDraft}
                 onEdit={(target) => setFormState({ mode: "edit", room: target })}
                 onDecide={(id, decision, reason) => void handleDecision(id, decision, reason)}
+                providers={providers}
+                providerDraft={providerDraft}
+                setProviderDraft={(draft) => void openProviderDraft(draft)}
+                onAssign={(id, providerId) => void handleAssignProvider(id, providerId)}
               />
             ))}
           </ul>

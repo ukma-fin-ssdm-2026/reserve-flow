@@ -102,7 +102,7 @@ SPA звертається до API через HTTPS/REST з використа�
 |---|---|---|---|---|---|---|
 | Auth | `POST /api/v1/auth/token` <!-- раніше: POST /api/auth/login --> | — | `email`, `password` | `200` + `access_token` (JWT) | `401` невірні дані, `403` акаунт заблоковано | FR-001, FR-012, D-06 |
 | Auth | `POST /api/v1/auth/microsoft` <!-- замінило POST /api/v1/auth/register у 1.2.0 --> | — | `id_token`, `nonce` | `200` + `access_token` (JWT) і профіль; перший вхід створює клієнта | `401` недійсний токен, `403` не `@ukma.edu.ua` чи заблокований, `503` вхід вимкнено | FR-001, SEC-001 |
-| Admin | `PATCH /api/v1/admin/users/{id}/role` | Admin | `role` (`Client` / `Provider` / `Admin`) | `200` + профіль користувача | `403` власна роль чи роль адміністратора, `404`, `422` | FR-001, FR-012 |
+| Admin | `PATCH /api/v1/admin/users/{id}/role` | Admin | `role` (`Client` / `Provider` / `Admin`) | `200` + профіль користувача | `403` власна роль чи роль адміністратора, `404`, `409` PROVIDER_HAS_ROOMS (постачальник ще відповідає за приміщення), `422` | FR-001, FR-012 |
 | Auth | `GET /api/v1/auth/me` | Будь-яка (з токеном) | — | `200` + `UserOut` (зокрема `notifications_enabled`) | `401` | FR-001, FR-017 |
 | Auth | `PATCH /api/v1/auth/me` | Будь-яка (з токеном) | `full_name`, `notifications_enabled` (хоча б одне; email і роль — ні) | `200` + `UserOut` | `401`, `422` | FR-017, FR-014 |
 | Auth | `POST /api/v1/auth/me/password` | Будь-яка (з токеном) | `current_password`, `new_password` | `200` + новий `access_token` (JWT); усі раніше видані токени користувача → `401` | `400` INVALID_CURRENT_PASSWORD, `401`, `422` слабкий пароль | FR-017, SEC-001 |
@@ -114,6 +114,7 @@ SPA звертається до API через HTTPS/REST з використа�
 | Booking | `GET /api/v1/bookings` <!-- раніше: GET /api/bookings/my --> | Клієнт / Постачальник / Адмін | `status`, `limit`, `offset` | `200` + `Page[BookingOut]` (свої бронювання, бронювання на свої кімнати або всі — для адміністратора) | `401`, `422` | FR-005, D-02, D-05 |
 | Booking | `GET /api/v1/bookings/{booking_id}` | Клієнт / Постачальник | `booking_id` (Path) | `200` + `BookingOut` | `401`, `403` чуже бронювання, `404` не знайдено | FR-005, D-02 |
 | Booking | `PATCH /api/v1/bookings/{booking_id}` <!-- раніше: POST /api/bookings/{id}/cancel та POST /api/bookings/{id}/decision --> | Клієнт / Постачальник | `status` (`Cancelled` / `Confirmed` / `Rejected`), `reason` | `200` + `BookingOut` з оновленим статусом | `401`, `403` чуже бронювання чи кімната, `404`, `409` CANCELLATION_TOO_LATE (до початку менше 2 год), `409` INVALID_STATUS_TRANSITION, `422` відхилення без причини | FR-007, FR-010, D-03 |
+| Admin | `PATCH /api/v1/admin/rooms/{room_id}/provider` | Адмін | `provider_id` | `200` + `RoomOut` (`provider_blocked = false`) | `401`, `403` не адмін, `404` приміщення не знайдено, `422` новий відповідальний не є незаблокованим постачальником | FR-012 |
 <!-- | Admin | POST /api/admin/rooms/requests/{id}/decision | Адмін | decision, reason | 200 + приміщення | 403, 404 | FR-011 | -->
 <!-- | Admin | PATCH /api/admin/users/{id} | Адмін | is_blocked | 200 + профіль | 403 спроба заблокувати адміністратора | FR-012 | -->
 <!-- | Admin | GET /api/admin/bookings | Адмін | фільтри (дата, кімната, статус) | 200 + список | 403 | FR-012 | -->
@@ -127,16 +128,18 @@ APIRouter не працює з БД напряму: він викликає оп
 
 | Сервіс | Операція | Викликає | Результат / виняток | Вимоги |
 |---|---|---|---|---|
-| User & Auth Service | `get_or_create_microsoft_user(email, full_name)`, `set_user_role(user_id, role, admin_id)` | Auth / Admin APIRouter | `User` / `CannotChangeAdminRole`, `UserNotFound` | FR-001, FR-012 |
+| User & Auth Service | `get_or_create_microsoft_user(email, full_name)`, `set_user_role(user_id, role, admin_id)` | Auth / Admin APIRouter | `User` / `CannotChangeAdminRole`, `UserNotFound`, `ProviderHasRooms` | FR-001, FR-012 |
 | User & Auth Service | `update_profile(user_id, full_name, notifications_enabled)` | Auth APIRouter | `User` | FR-017 |
 | User & Auth Service | `change_password(user_id, current_password, new_password)` | Auth APIRouter | `User` / `InvalidCurrentPassword`, `WeakPassword` | FR-017, SEC-001 |
 | User & Auth Service | `authenticate(email, password)` | Auth APIRouter | JWT / `InvalidCredentials`, `UserBlocked` | FR-001, FR-012 |
 | User & Auth Service | `get_current_user(token)` | усі APIRouter (`Depends`) | `User` / `Unauthorized`, `UserBlocked` | FR-002, SEC-001 |
-| User & Auth Service | `set_blocked(user_id, blocked, admin)` | Admin APIRouter | `User` / `CannotBlockAdmin` | FR-012 |
+| User & Auth Service | `set_blocked(user_id, blocked, admin)` | Admin APIRouter | `User` і сповіщення клієнтам про відхилені бронювання / `CannotBlockAdmin`; блокування постачальника в тій самій транзакції викликає `reject_pending_bookings_of_provider` | FR-012 |
 | Room Management Service | `search_available(filters)` | Room APIRouter | список слотів | FR-003 |
 | Room Management Service | `lock_slot(slot_id, session)` | Booking Engine Service | `TimeSlot`, заблокований до кінця транзакції (`SELECT … FOR UPDATE`) | FR-006, REL-001 |
 | Room Management Service | `set_slot_status(slot_id, available, reason, confirm, provider)` | Room APIRouter | `TimeSlot` / `NotRoomOwner`, `ActiveBookingNeedsConfirmation`; активні бронювання слота читає запитом до таблиці `Booking` (лише читання) | FR-008, FR-009 |
 | Room Management Service | `submit_room_request(data, provider)`, `moderate_room(room_id, decision, admin)` | Room APIRouter, Admin APIRouter | `Room` | FR-011 |
+| Room Management Service | `reassign_room_provider(room_id, provider_id, admin)` | Admin APIRouter | `Room` / `RoomNotFound`, `InvalidRoomProvider` (не постачальник або заблокований) | FR-012 |
+| Booking Engine Service | `reject_pending_bookings_of_provider(provider_id, admin)` | User & Auth Service | сповіщення клієнтам; `Pending` → `Rejected` у приміщеннях постачальника, без власного commit | FR-012, FR-010 |
 | Booking Engine Service | `create_booking(client_id, slot_id)` | Booking APIRouter | `Booking (Pending)` / `SlotUnavailable` | FR-005, FR-006 |
 | Booking Engine Service | `cancel_booking(booking_id, user)` | Booking APIRouter | `Booking (Cancelled)` / `NotBookingOwner`, `CancellationTooLate` | FR-007 |
 | Booking Engine Service | `decide_booking(booking_id, decision, reason, provider)` | Booking APIRouter | `Booking` / `NotRoomOwner`, `ReasonRequired` | FR-010 |
@@ -146,7 +149,9 @@ APIRouter не працює з БД напряму: він викликає оп
 **Правила:**
 
 - `create_booking` відкриває одну транзакцію і передає ту саму сесію в `lock_slot`. Блокування, перевірка активних бронювань, запис `Booking` і запис `Notification` виконуються в ній; помилка на будь-якому кроці — `ROLLBACK` (див. [діаграму послідовності](uml/sequence-booking.puml)).
-- Залежність між доменними сервісами одностороння: Booking Engine Service викликає Room Management Service (`lock_slot`), але не навпаки. Для FR-009 Room Management Service лише читає таблицю `Booking`, не викликаючи Booking Engine, тож циклічної залежності немає.
+- Залежність між доменними сервісами одностороння: Booking Engine Service викликає Room Management Service (`lock_slot`), але не навпаки. Для FR-009 Room Management Service лише читає таблицю `Booking`, не викликаючи Booking Engine, тож циклічної залежності немає. User & Auth Service викликає Booking Engine Service лише під час блокування постачальника.
+- **Приміщення заблокованого постачальника заморожені** (FR-012). Окремого поля немає: стан випливає з `User.is_blocked` постачальника (`services.rooms.provider_not_blocked`). Заморожене приміщення не повертається клієнту в пошуку слотів і списку приміщень (`GET /rooms/{id}` → `404`), а нове бронювання в ньому → `409 SLOT_UNAVAILABLE`. Під час блокування бронювання `Pending` у його приміщеннях відхиляються (клієнт отримує сповіщення), `Confirmed` залишаються чинними. Розморожує приміщення розблокування постачальника або призначення адміністратором іншого постачальника.
+- **Зміна ролі постачальника, який ще відповідає за приміщення**, відхиляється (`409 PROVIDER_HAS_ROOMS`, `set_user_role` → `ProviderHasRooms`), заблокований він чи ні: спершу адміністратор призначає приміщення іншому постачальнику. На відміну від блокування, зміна ролі не термінова, тож приміщення не заморожуються, а дія просто чекає на перепризначення.
 - Для дій планувальника `actor_type = System`, а `user_id` порожнє (див. `AuditLog` у [data-model.md](data-model.md)).
 
 #### 4.2.3 Інтерфейси даних та інфраструктури
