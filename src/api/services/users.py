@@ -6,12 +6,14 @@ from uuid import UUID
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, func, select
 
-from models import ActorType, AuditAction, AuditLog, EntityType, Role, User
+from models import ActorType, AuditAction, AuditLog, EntityType, Role, Room, User, UserNotification
 from security import hash_password, validate_password_strength, verify_password
+from services.bookings import reject_pending_bookings_of_provider
 from services.exceptions import (
     CannotBlockAdmin,
     CannotChangeAdminRole,
     InvalidCurrentPassword,
+    ProviderHasRooms,
     UserNotFound,
     WeakPassword,
 )
@@ -101,8 +103,13 @@ def set_user_blocked(
     is_blocked: bool,
     admin_id: UUID,
     reason: str | None = None,
-) -> User:
-    """Блокує або розблоковує обліковий запис користувача й записує AuditLog (US-008, FR-012)."""
+) -> tuple[User, list[UserNotification]]:
+    """Блокує або розблоковує обліковий запис користувача й записує AuditLog (US-008, FR-012).
+
+    Блокування постачальника заморожує його приміщення (див. `services.rooms.provider_not_blocked`)
+    і в тій самій транзакції відхиляє бронювання `Pending` у них. Повертає користувача та
+    сповіщення відхиленим клієнтам — для email після commit.
+    """
     user = session.get(User, user_id)
     if user is None:
         raise UserNotFound(str(user_id))
@@ -110,7 +117,10 @@ def set_user_blocked(
         raise CannotBlockAdmin(str(user_id))
 
     action = AuditAction.USER_BLOCKED if is_blocked else AuditAction.USER_UNBLOCKED
+    rejected: list[UserNotification] = []
     try:
+        if is_blocked and not user.is_blocked and user.role == Role.PROVIDER:
+            rejected = reject_pending_bookings_of_provider(session, user.id, admin_id)
         user.is_blocked = is_blocked
         session.add(user)
         session.add(
@@ -128,7 +138,7 @@ def set_user_blocked(
         session.rollback()
         raise
     session.refresh(user)
-    return user
+    return user, rejected
 
 
 def set_user_role(session: Session, user_id: UUID, *, role: Role, admin_id: UUID) -> User:
@@ -137,6 +147,9 @@ def set_user_role(session: Session, user_id: UUID, *, role: Role, admin_id: UUID
     Самостійно обрати роль не можна: новий користувач завжди клієнт, а постачальника
     чи адміністратора призначає адміністратор. Власну роль і роль іншого адміністратора
     змінити не можна, щоб система не лишилась без адміністратора.
+    Постачальнику, який ще відповідає за приміщення, роль не змінюється (`ProviderHasRooms`):
+    інакше приміщення лишилися б без постачальника, який підтверджує бронювання (FR-012).
+    Спершу адміністратор призначає їх іншому постачальнику.
     Наявні токени користувача одразу стають недійсними (роль у JWT уже не збігається).
     """
     user = session.get(User, user_id)
@@ -146,6 +159,12 @@ def set_user_role(session: Session, user_id: UUID, *, role: Role, admin_id: UUID
         raise CannotChangeAdminRole(str(user_id))
     if user.role == role:
         return user
+    if user.role == Role.PROVIDER:
+        rooms_count = session.exec(
+            select(func.count()).select_from(Room).where(Room.provider_id == user.id)
+        ).one()
+        if rooms_count:
+            raise ProviderHasRooms(rooms_count)
 
     previous = user.role
     try:

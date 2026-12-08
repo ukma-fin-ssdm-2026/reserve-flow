@@ -34,6 +34,8 @@ const ERROR_MESSAGES_EN = {
   ACTIVE_BOOKING_NEEDS_CONFIRMATION:
     "This slot has an active booking and cannot be closed directly.",
   ROOM_ALREADY_EXISTS: "A room with this number already exists in the selected building.",
+  PROVIDER_HAS_ROOMS:
+    "This provider is still responsible for rooms. Assign the rooms to another provider first.",
   EMAIL_ALREADY_USED: "An account with this email already exists.",
   INVALID_CURRENT_PASSWORD: "Current password is incorrect.", // pragma: allowlist secret
   SERVICE_UNAVAILABLE: "Service is temporarily unavailable. Please try again in a few seconds.",
@@ -243,6 +245,18 @@ const DICT = {
       "Room approved and published in search.",
     ],
     rejectedNotice: ["Запит на приміщення відхилено.", "Room request rejected."],
+    frozenBadge: ["Заморожено: постачальника заблоковано", "Frozen: provider blocked"],
+    changeProviderAction: ["Змінити постачальника", "Change provider"],
+    newProviderLabel: ["Новий постачальник", "New provider"],
+    assignProviderAction: ["Призначити", "Assign"],
+    noActiveProviders: [
+      "Немає інших активних постачальників.",
+      "There are no other active providers.",
+    ],
+    providerChangedNotice: [
+      "Постачальника змінено. Приміщення знову доступне для бронювання, якщо погоджене.",
+      "Provider changed. The room is bookable again if approved.",
+    ],
     statuses: {
       Pending: ["Очікує модерації", "Pending moderation"],
       Approved: ["Погоджено", "Approved"],
@@ -272,6 +286,10 @@ const DICT = {
       "Користувача заблоковано — активні сесії анульовано.",
       "User blocked — active sessions revoked.",
     ],
+    blockedProviderNotice: [
+      "Постачальника заблоковано: його приміщення заморожено, бронювання, що очікували підтвердження, відхилено. Призначте приміщенням іншого постачальника на вкладці «Приміщення».",
+      "Provider blocked: their rooms are frozen and pending bookings were rejected. Assign the rooms to another provider on the Rooms tab.",
+    ],
     unblockedNotice: ["Користувача розблоковано.", "User unblocked."],
     empty: ["Користувачів за цими фільтрами немає.", "No users match these filters."],
   },
@@ -295,6 +313,7 @@ const DICT = {
       RoomRequestSubmitted: ["Запит на приміщення", "Room request submitted"],
       RoomApproved: ["Погодження приміщення", "Room approved"],
       RoomRejected: ["Відхилення приміщення", "Room rejected"],
+      RoomProviderChanged: ["Зміна постачальника приміщення", "Room provider changed"],
       UserBlocked: ["Блокування користувача", "User blocked"],
       UserRoleChanged: ["Зміна ролі користувача", "User role changed"],
       UserUnblocked: ["Розблокування користувача", "User unblocked"],

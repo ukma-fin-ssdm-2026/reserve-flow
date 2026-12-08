@@ -48,5 +48,19 @@ class CannotChangeAdminRole(Exception):
     """Спроба змінити власну роль або роль іншого адміністратора (-> 403 FORBIDDEN)."""
 
 
+class ProviderHasRooms(Exception):
+    """Постачальник ще відповідає за приміщення, тож його роль змінити не можна,
+    доки адміністратор не призначить їх іншому постачальнику (-> 409 PROVIDER_HAS_ROOMS)."""
+
+    def __init__(self, rooms_count: int) -> None:
+        super().__init__(str(rooms_count))
+        self.rooms_count = rooms_count
+
+
 class CannotBlockAdmin(Exception):
     """Спроба заблокувати власний акаунт або іншого адміністратора (-> 403 FORBIDDEN)."""
+
+
+class InvalidRoomProvider(Exception):
+    """Новим відповідальним за приміщення можна призначити лише незаблокованого постачальника
+    (-> 422 VALIDATION_ERROR)."""
