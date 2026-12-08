@@ -100,4 +100,11 @@ export const api = {
       method: "PATCH",
       body: reason ? { is_blocked: isBlocked, reason } : { is_blocked: isBlocked },
     }),
+  listNotifications: (token, query) => request("/notifications", { token, query }),
+  markNotificationRead: (token, notificationId, isRead = true) =>
+    request(`/notifications/${notificationId}`, {
+      token,
+      method: "PATCH",
+      body: { is_read: isRead },
+    }),
 };

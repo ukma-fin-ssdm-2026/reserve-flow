@@ -106,6 +106,7 @@ const DICT = {
     Client: tabList([
       ["slots", "Пошук і бронювання", "Search & Book"],
       ["bookings", "Мої бронювання", "My Bookings"],
+      ["notifications", "Сповіщення", "Notifications"],
       ["account", "Мій акаунт", "My Account"],
     ]),
     Provider: tabList([
@@ -190,6 +191,18 @@ const DICT = {
     back: ["Назад", "Back"],
     statusChanged: fmt("Статус змінено: {0}.", "Status updated: {0}."),
     loadMore: ["Показати ще", "Load more"],
+  },
+  notifications: {
+    unreadOnly: ["Лише непрочитані", "Unread only"],
+    refresh: ["Оновити", "Refresh"],
+    markRead: ["Позначити прочитаним", "Mark as read"],
+    unreadBadge: ["Нове", "New"],
+    readBadge: ["Прочитано", "Read"],
+    empty: ["Сповіщень поки немає.", "No notifications yet."],
+    events: {
+      BookingConfirmed: ["Бронювання підтверджено", "Booking confirmed"],
+      BookingRejected: ["Бронювання відхилено", "Booking rejected"],
+    },
   },
   account: {
     profileTitle: ["Профіль", "Profile"],

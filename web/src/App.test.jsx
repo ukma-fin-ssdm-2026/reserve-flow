@@ -330,6 +330,75 @@ describe("App language switch (FR-004, TC-021)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Розблокувати" }));
     expect(await screen.findByText("Користувача розблоковано.")).toBeTruthy();
   });
+
+  it("показує клієнту сповіщення про підтверджену заявку та дозволяє позначити прочитаним (TC-010)", async () => {
+    const notifications = [
+      {
+        id: "e5000000-0000-4000-8000-000000000001",
+        user_id: "11111111-1111-4111-8111-111111111111",
+        booking_id: "d4000000-0000-4000-8000-000000000001",
+        event_type: "BookingConfirmed",
+        message_ua: "Заявку підтверджено для аудиторії Аудиторія 1-201.",
+        message_en: "Booking confirmed for Room 1-201.",
+        is_read: false,
+        created_at: "2026-12-08T10:00:00Z",
+      },
+    ];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url, options = {}) => {
+        if (String(url).includes("/notifications/") && options.method === "PATCH") {
+          notifications[0] = { ...notifications[0], is_read: true };
+          return { ok: true, status: 200, json: async () => notifications[0] };
+        }
+        if (String(url).includes("/notifications")) {
+          const unreadOnly = String(url).includes("unread_only=true");
+          const items = unreadOnly ? notifications.filter((n) => !n.is_read) : [...notifications];
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              items,
+              pagination: { limit: 20, offset: 0, total: items.length, has_more: false },
+            }),
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            items: [],
+            pagination: { limit: 20, offset: 0, total: 0, has_more: false },
+          }),
+        };
+      })
+    );
+
+    sessionStorage.setItem(
+      "reserve-flow-session",
+      JSON.stringify({
+        access_token: "jwt",
+        expires_in: 1800,
+        expires_at: Date.now() + 1800_000,
+        user: { full_name: "Test Client", role: "Client" },
+      })
+    );
+
+    render(<App />);
+
+    const notifTab = await screen.findByRole("button", { name: "Сповіщення (1)" });
+    fireEvent.click(notifTab);
+
+    expect(
+      await screen.findByText("Заявку підтверджено для аудиторії Аудиторія 1-201.")
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Позначити прочитаним" }));
+    expect(await screen.findByRole("button", { name: "Сповіщення" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "EN" }));
+    expect(await screen.findByText("Booking confirmed for Room 1-201.")).toBeTruthy();
+  });
 });
 
 {/*Використання ШІ: для генерації тесту використано ШІ Gemini. Код перевірено учасником команди.*/}

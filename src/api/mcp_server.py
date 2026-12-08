@@ -73,6 +73,8 @@ TOOL_NAMES = {
     "get_bookings_api_v1_bookings_get": "list_bookings",
     "get_booking_api_v1_bookings__booking_id__get": "get_booking",
     "update_booking_api_v1_bookings__booking_id__patch": "change_booking_status",
+    "list_notifications_api_v1_notifications_get": "list_notifications",
+    "mark_notification_read_api_v1_notifications__notification_id__patch": "mark_notification_read",
     "list_audit_logs_api_v1_admin_audit_logs_get": "list_audit_logs",
     "list_admin_rooms_api_v1_admin_rooms_get": "list_rooms_for_moderation",
     "moderate_room_request_api_v1_admin_rooms__room_id__patch": "moderate_room",

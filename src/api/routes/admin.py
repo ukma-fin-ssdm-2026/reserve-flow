@@ -23,6 +23,7 @@ from services.exceptions import (
     RoomNotFound,
     UserNotFound,
 )
+from services.email import notify_user_by_email
 from services.rooms import load_rooms_context, moderate_room, room_to_out
 from services.users import set_user_blocked
 
@@ -263,6 +264,24 @@ def update_admin_user_block(
             ErrorCode.FORBIDDEN,
             "Неможливо заблокувати акаунт адміністратора",
         ) from None
+
+    if payload.is_blocked:
+        reason_line = f" Причина: {payload.reason}" if payload.reason else ""
+        subject = "Reserve Flow: обліковий запис заблоковано"
+        body = (
+            f"Ваш обліковий запис у системі Reserve Flow заблоковано адміністратором.{reason_line}"
+        )
+    else:
+        subject = "Reserve Flow: обліковий запис розблоковано"
+        body = "Ваш обліковий запис у системі Reserve Flow розблоковано адміністратором."
+
+    notify_user_by_email(
+        session,
+        to_email=user.email,
+        subject=subject,
+        body=body,
+        entity_id=user.id,
+    )
     return _user_to_admin_out(user)
 
 

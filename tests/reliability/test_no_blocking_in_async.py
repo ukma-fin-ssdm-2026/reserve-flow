@@ -11,7 +11,7 @@ from fastapi.routing import APIRoute
 
 import main
 from db import get_session
-from routes import admin, auth, bookings, rooms, slots
+from routes import admin, auth, bookings, notifications, rooms, slots
 
 # Заблокований event loop затримує всі відповіді, зокрема пошук (PERF-001)
 pytestmark = pytest.mark.req("PERF-001")
@@ -23,6 +23,7 @@ def _db_routes() -> list[APIRoute]:
         admin.router,
         auth.router,
         bookings.router,
+        notifications.router,
         rooms.router,
         slots.router,
         main.app.router,

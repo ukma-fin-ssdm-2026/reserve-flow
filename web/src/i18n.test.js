@@ -28,6 +28,7 @@ describe("i18n (FR-004)", () => {
       "filters",
       "slots",
       "bookings",
+      "notifications",
       "audit",
       "register",
       "account",
