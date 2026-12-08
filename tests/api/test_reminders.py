@@ -214,7 +214,7 @@ def test_cancelled_rejected_and_expired_bookings_do_not_send_reminders(
     assert sent == []
 
 
-def test_reminder_email_failure_marks_failed_and_logs_audit(db_engine, monkeypatch):
+def test_reminder_email_failure_schedules_retry_and_logs_audit(db_engine, monkeypatch):
     monkeypatch.setenv("RESEND_API_KEY", "re_test_key")  # pragma: allowlist secret
 
     def boom(*_args, **_kwargs):
@@ -231,8 +231,9 @@ def test_reminder_email_failure_marks_failed_and_logs_audit(db_engine, monkeypat
 
         assert process_due_reminders(s, now=now + timedelta(minutes=1)) == 1
 
+        # FR-015: невдала спроба -> повторна через 1 хв (детально — test_reminder_retry.py)
         reminder = s.exec(select(Notification).where(Notification.booking_id == booking.id)).one()
-        assert reminder.status == NotificationStatus.FAILED
+        assert reminder.status == NotificationStatus.PENDING
         assert reminder.retry_count == 1
 
         audit = s.exec(
