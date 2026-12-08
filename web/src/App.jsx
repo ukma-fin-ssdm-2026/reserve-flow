@@ -9,18 +9,7 @@ import AdminUsers from "./components/AdminUsers.jsx";
 import AuditLogList from "./components/AuditLogList.jsx";
 import LangSwitch from "./components/LangSwitch.jsx";
 import { getMessages, loadLang, saveLang } from "./i18n.js";
-
-const STORAGE_KEY = "reserve-flow-session";
-
-function loadSession() {
-  try {
-    const session = JSON.parse(sessionStorage.getItem(STORAGE_KEY));
-    // Не відновлюємо прострочений токен
-    return session && session.expires_at > Date.now() ? session : null;
-  } catch {
-    return null;
-  }
-}
+import { clearSession, loadSession, saveSession, sanitizeUser, sessionFromTokenOut } from "./session.js";
 
 export default function App() {
   const [session, setSession] = useState(loadSession);
@@ -36,36 +25,27 @@ export default function App() {
     setLang(saveLang(nextLang));
   }
 
+  /** Невалідна відповідь сервера → помилка, яку покаже форма входу. */
   function handleLogin(tokenOut) {
-    const next = { ...tokenOut, expires_at: Date.now() + tokenOut.expires_in * 1000 };
-    try {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // приватний режим — працюємо без збереження
-    }
+    const next = sessionFromTokenOut(tokenOut);
+    saveSession(next);
     setSession(next);
     setTab(null);
   }
 
   /** Після зміни профілю оновлюємо ім'я в шапці й збережену сесію. */
   function handleUserUpdate(user) {
+    const clean = sanitizeUser(user);
+    if (!clean) return;
     setSession((prev) => {
-      const next = { ...prev, user };
-      try {
-        sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        // приватний режим — працюємо без збереження
-      }
+      const next = { ...prev, user: clean };
+      saveSession(next);
       return next;
     });
   }
 
   function handleLogout() {
-    try {
-      sessionStorage.removeItem(STORAGE_KEY);
-    } catch {
-      // ігноруємо
-    }
+    clearSession();
     setSession(null);
     setAuthView("login");
   }

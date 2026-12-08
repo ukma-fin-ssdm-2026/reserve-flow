@@ -34,10 +34,10 @@ describe("App language switch (FR-004, TC-021)", () => {
 
   it("перекладає навігацію, фільтри та роль після входу користувача", () => {
     const session = {
-      access_token: "jwt",
+      access_token: "header.payload.signature",
       expires_in: 1800,
       expires_at: Date.now() + 1800_000,
-      user: { full_name: "Test Client", role: "Client" },
+      user: { id: "u-client", email: "client@ukma.edu.ua", full_name: "Test Client", role: "Client" },
     };
     sessionStorage.setItem("reserve-flow-session", JSON.stringify(session));
 
@@ -88,10 +88,10 @@ describe("App language switch (FR-004, TC-021)", () => {
     );
 
     const adminSession = {
-      access_token: "jwt",
+      access_token: "header.payload.signature",
       expires_in: 1800,
       expires_at: Date.now() + 1800_000,
-      user: { full_name: "Test Admin", role: "Admin" },
+      user: { id: "u-admin", email: "admin@ukma.edu.ua", full_name: "Test Admin", role: "Admin" },
     };
     sessionStorage.setItem("reserve-flow-session", JSON.stringify(adminSession));
 
@@ -159,10 +159,10 @@ describe("App language switch (FR-004, TC-021)", () => {
     sessionStorage.setItem(
       "reserve-flow-session",
       JSON.stringify({
-        access_token: "jwt",
+        access_token: "header.payload.signature",
         expires_in: 1800,
         expires_at: Date.now() + 1800_000,
-        user: { full_name: "Test Provider", role: "Provider" },
+        user: { id: "u-provider", email: "provider@ukma.edu.ua", full_name: "Test Provider", role: "Provider" },
       })
     );
 
@@ -232,10 +232,10 @@ describe("App language switch (FR-004, TC-021)", () => {
     sessionStorage.setItem(
       "reserve-flow-session",
       JSON.stringify({
-        access_token: "jwt",
+        access_token: "header.payload.signature",
         expires_in: 1800,
         expires_at: Date.now() + 1800_000,
-        user: { full_name: "Test Admin", role: "Admin" },
+        user: { id: "u-admin", email: "admin@ukma.edu.ua", full_name: "Test Admin", role: "Admin" },
       })
     );
 
@@ -306,10 +306,10 @@ describe("App language switch (FR-004, TC-021)", () => {
     sessionStorage.setItem(
       "reserve-flow-session",
       JSON.stringify({
-        access_token: "jwt",
+        access_token: "header.payload.signature",
         expires_in: 1800,
         expires_at: Date.now() + 1800_000,
-        user: { full_name: "Test Admin", role: "Admin" },
+        user: { id: "u-admin", email: "admin@ukma.edu.ua", full_name: "Test Admin", role: "Admin" },
       })
     );
 
