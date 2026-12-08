@@ -70,6 +70,14 @@ const DICT = {
     role: ["Я хочу", "I want to"],
     roleClient: ["бронювати приміщення (клієнт)", "book rooms (client)"],
     roleProvider: ["надавати приміщення (постачальник)", "offer rooms (provider)"],
+    providerEmailHint: [
+      "Для ролі постачальника потрібна корпоративна пошта @ukma.edu.ua.",
+      "Provider registration requires a @ukma.edu.ua email address.",
+    ],
+    providerEmailRequired: [
+      "Реєстрація постачальника дозволена лише з корпоративною поштою @ukma.edu.ua.",
+      "Provider registration is only allowed with a @ukma.edu.ua email address.",
+    ],
     passwordHint: [
       "Щонайменше 8 символів, хоча б одна літера й одна цифра.",
       "At least 8 characters, including a letter and a digit.",
