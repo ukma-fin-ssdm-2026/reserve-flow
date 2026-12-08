@@ -95,15 +95,18 @@ describe("Register", () => {
     expect(onShowLogin).toHaveBeenCalled();
   });
 
-  it("для ролі Provider блокує email поза доменом @ukma.edu.ua без запиту на сервер", async () => {
-    const fetchMock = mockFetch(201, {});
-    render(<Register onLogin={vi.fn()} />);
+  it.each(["Client", "Provider"])(
+    "для ролі %s блокує email поза доменом @ukma.edu.ua без запиту на сервер",
+    async (role) => {
+      const fetchMock = mockFetch(201, {});
+      render(<Register onLogin={vi.fn()} />);
 
-    fill({ email: "external@gmail.com" });
-    fireEvent.change(screen.getByLabelText("Я хочу"), { target: { value: "Provider" } });
-    fireEvent.click(screen.getByRole("button", { name: "Зареєструватися" }));
+      fill({ email: "external@gmail.com" });
+      fireEvent.change(screen.getByLabelText("Я хочу"), { target: { value: role } });
+      fireEvent.click(screen.getByRole("button", { name: "Зареєструватися" }));
 
-    expect((await screen.findByRole("alert")).textContent).toContain("@ukma.edu.ua");
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
+      expect((await screen.findByRole("alert")).textContent).toContain("@ukma.edu.ua");
+      expect(fetchMock).not.toHaveBeenCalled();
+    }
+  );
 });
