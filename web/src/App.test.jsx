@@ -111,6 +111,148 @@ describe("App language switch (FR-004, TC-021)", () => {
     expect(await screen.findByText(/details: Семінар/)).toBeTruthy();
     expect(screen.getAllByText("Booking created")).toHaveLength(2);
   });
+
+  it("дозволяє постачальнику надіслати запит на нове приміщення (FR-011)", async () => {
+    const rooms = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url, options = {}) => {
+        if (String(url).includes("/rooms") && options.method === "POST") {
+          const body = JSON.parse(options.body);
+          const created = {
+            id: "a1000000-0000-4000-8000-000000000099",
+            provider_id: "22222222-2222-4222-8222-222222222222",
+            name_ua: body.name_ua,
+            name_en: "Room 4-305",
+            building_ua: body.building_ua,
+            building_en: "Building 4",
+            room_number: body.room_number,
+            capacity: body.capacity,
+            has_projector: body.has_projector,
+            is_shelter: body.is_shelter,
+            moderation_status: "Pending",
+          };
+          rooms.push(created);
+          return { ok: true, status: 201, json: async () => created };
+        }
+        if (String(url).includes("/rooms")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              items: [...rooms],
+              pagination: { limit: 20, offset: 0, total: rooms.length, has_more: false },
+            }),
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            items: [],
+            pagination: { limit: 20, offset: 0, total: 0, has_more: false },
+          }),
+        };
+      })
+    );
+
+    sessionStorage.setItem(
+      "reserve-flow-session",
+      JSON.stringify({
+        access_token: "jwt",
+        expires_in: 1800,
+        expires_at: Date.now() + 1800_000,
+        user: { full_name: "Test Provider", role: "Provider" },
+      })
+    );
+
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Мої приміщення" }));
+
+    expect(await screen.findByText("Приміщень за цим фільтром немає.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Додати приміщення" }));
+
+    fireEvent.change(screen.getByLabelText("Назва (українською)"), {
+      target: { value: "Аудиторія 4-305" },
+    });
+    fireEvent.change(screen.getByLabelText("Номер аудиторії"), {
+      target: { value: "305" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Надіслати на модерацію" }));
+
+    expect(await screen.findByText("Запит надіслано адміністратору на модерацію.")).toBeTruthy();
+    expect(await screen.findByText("Аудиторія 4-305")).toBeTruthy();
+  });
+
+  it("дозволяє адміністратору погодити запит на приміщення (FR-011, TC-001)", async () => {
+    let statusValue = "Pending";
+    const makeRoom = () => ({
+      id: "a1000000-0000-4000-8000-000000000099",
+      provider_id: "22222222-2222-4222-8222-222222222222",
+      provider_email: "provider@ukma.edu.ua",
+      name_ua: "Аудиторія 4-305",
+      name_en: "Room 4-305",
+      building_ua: "Корпус 4",
+      building_en: "Building 4",
+      room_number: "305",
+      capacity: 32,
+      has_projector: true,
+      is_shelter: false,
+      moderation_status: statusValue,
+    });
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url, options = {}) => {
+        if (String(url).includes("/admin/rooms/") && options.method === "PATCH") {
+          statusValue = "Approved";
+          return { ok: true, status: 200, json: async () => makeRoom() };
+        }
+        if (String(url).includes("/admin/rooms")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              items: [makeRoom()],
+              pagination: { limit: 20, offset: 0, total: 1, has_more: false },
+            }),
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            items: [],
+            pagination: { limit: 20, offset: 0, total: 0, has_more: false },
+          }),
+        };
+      })
+    );
+
+    sessionStorage.setItem(
+      "reserve-flow-session",
+      JSON.stringify({
+        access_token: "jwt",
+        expires_in: 1800,
+        expires_at: Date.now() + 1800_000,
+        user: { full_name: "Test Admin", role: "Admin" },
+      })
+    );
+
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Модерація приміщень" }));
+
+    expect(await screen.findByText("Аудиторія 4-305")).toBeTruthy();
+    expect(screen.getAllByText("Очікує модерації")).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole("button", { name: "Погодити" }));
+    expect(await screen.findByText("Приміщення погоджено й опубліковано в пошуку.")).toBeTruthy();
+    expect(screen.getAllByText("Погоджено")).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole("button", { name: "EN" }));
+    expect(screen.getByRole("button", { name: "Room Moderation" })).toBeTruthy();
+    expect(await screen.findByText("Room 4-305")).toBeTruthy();
+  });
 });
 
 {/*Використання ШІ: для генерації тесту використано ШІ Gemini. Код перевірено учасником команди.*/}

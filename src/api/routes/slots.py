@@ -22,6 +22,7 @@ from models import (
     Booking,
     BookingStatus,
     EntityType,
+    ModerationStatus,
     Room,
     TimeSlot,
 )
@@ -103,7 +104,11 @@ def _free_slots_query():
     return (
         select(TimeSlot)
         .join(Room, TimeSlot.room_id == Room.id)
-        .where(TimeSlot.is_available.is_(True), ~active_booking)
+        .where(
+            TimeSlot.is_available.is_(True),
+            Room.moderation_status == ModerationStatus.APPROVED,
+            ~active_booking,
+        )
     )
 
 

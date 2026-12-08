@@ -59,6 +59,19 @@ export const api = {
     }),
   searchSlots: (token, filters) => request("/slots", { token, query: filters }),
   getRoom: (token, roomId) => request(`/rooms/${roomId}`, { token }),
+  listRooms: (token, query) => request("/rooms", { token, query }),
+  createRoom: (token, body) => request("/rooms", { token, method: "POST", body }),
+  editRoom: (token, roomId, body) =>
+    request(`/rooms/${roomId}`, { token, method: "PATCH", body }),
+  listAdminRooms: (token, query) => request("/admin/rooms", { token, query }),
+  moderateRoom: (token, roomId, moderationStatus, reason) =>
+    request(`/admin/rooms/${roomId}`, {
+      token,
+      method: "PATCH",
+      body: reason
+        ? { moderation_status: moderationStatus, reason }
+        : { moderation_status: moderationStatus },
+    }),
   createBooking: (token, slotId, purpose) =>
     request("/bookings", { token, method: "POST", body: { slot_id: slotId, purpose } }),
   listBookings: (token, query) => request("/bookings", { token, query }),
