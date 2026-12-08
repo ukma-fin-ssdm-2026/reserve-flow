@@ -1311,6 +1311,158 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/admin/users:
+    get:
+      tags:
+      - admin
+      summary: Список користувачів для адміністрування
+      description: Повертає сторінку облікових записів користувачів із фільтрами за
+        роллю та статусом блокування (US-008, FR-012). Доступно лише для ролі `Admin`.
+      operationId: list_admin_users_api_v1_admin_users_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: role
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/Role'
+          - type: 'null'
+          description: Фільтр за роллю користувача
+          title: Role
+        description: Фільтр за роллю користувача
+      - name: is_blocked
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          description: Фільтр за статусом блокування
+          title: Is Blocked
+        description: Фільтр за статусом блокування
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          description: Скільки елементів повернути (1–100)
+          default: 20
+          title: Limit
+        description: Скільки елементів повернути (1–100)
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          description: Скільки елементів пропустити від початку
+          default: 0
+          title: Offset
+        description: Скільки елементів пропустити від початку
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_AdminUserOut_'
+        '401':
+          description: Немає токена або токен недійсний
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Недостатньо прав або ресурс належить іншому користувачу
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Помилка валідації вхідних даних
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Сервіс тимчасово недоступний (БД не відповіла вчасно), повторіть
+            пізніше
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/admin/users/{user_id}:
+    patch:
+      tags:
+      - admin
+      summary: Заблокувати або розблокувати користувача
+      description: 'Змінює прапорець `is_blocked` облікового запису користувача (US-008,
+        FR-012, D-03). Заблокований користувач миттєво втрачає доступ за наявним токеном
+        (`401`) і не може увійти знову (`403`).
+
+
+        Спроба заблокувати власний акаунт або іншого адміністратора → `403 FORBIDDEN`.'
+      operationId: update_admin_user_block_api_v1_admin_users__user_id__patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          description: ID користувача
+          title: User Id
+        description: ID користувача
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserBlockUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserOut'
+        '401':
+          description: Немає токена або токен недійсний
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Недостатньо прав або ресурс належить іншому користувачу
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ресурс не знайдено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Помилка валідації вхідних даних
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Сервіс тимчасово недоступний (БД не відповіла вчасно), повторіть
+            пізніше
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 components:
   schemas:
     ActorType:
@@ -1319,6 +1471,45 @@ components:
       - User
       - System
       title: ActorType
+    AdminUserOut:
+      properties:
+        id:
+          type: string
+          title: Id
+          description: ID користувача
+          examples:
+          - 11111111-1111-4111-8111-111111111111
+        email:
+          type: string
+          format: email
+          title: Email
+          description: Email
+          examples:
+          - client@ukma.edu.ua
+        full_name:
+          type: string
+          title: Full Name
+          description: Ім'я
+          examples:
+          - Тестовий Клієнт
+        role:
+          $ref: '#/components/schemas/Role'
+          description: Роль
+          examples:
+          - Client
+        is_blocked:
+          type: boolean
+          title: Is Blocked
+          description: Чи заблоковано обліковий запис
+      type: object
+      required:
+      - id
+      - email
+      - full_name
+      - role
+      - is_blocked
+      title: AdminUserOut
+      description: Дані користувача для панелі адміністратора (US-008, FR-012).
     AuditAction:
       type: string
       enum:
@@ -1766,6 +1957,21 @@ components:
       - Approved
       - Rejected
       title: ModerationStatusEnum
+    Page_AdminUserOut_:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/AdminUserOut'
+          type: array
+          title: Items
+          description: Елементи поточної сторінки
+        pagination:
+          $ref: '#/components/schemas/PaginationInfo'
+      type: object
+      required:
+      - items
+      - pagination
+      title: Page[AdminUserOut]
     Page_AuditLogOut_:
       properties:
         items:
@@ -2301,6 +2507,25 @@ components:
       - password
       title: TokenRequest
       description: Облікові дані користувача.
+    UserBlockUpdate:
+      properties:
+        is_blocked:
+          type: boolean
+          title: Is Blocked
+          description: 'Новий статус блокування: `true` або `false`'
+        reason:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Reason
+          description: Необов'язкова причина блокування для журналу аудиту
+      type: object
+      required:
+      - is_blocked
+      title: UserBlockUpdate
+      description: Запит адміністратора на блокування або розблокування користувача
+        (US-008, D-03).
     UserOut:
       properties:
         id:

@@ -127,6 +127,27 @@ class UserOut(BaseModel):
     )
 
 
+class AdminUserOut(BaseModel):
+    """Дані користувача для панелі адміністратора (US-008, FR-012)."""
+
+    id: str = Field(
+        ..., description="ID користувача", examples=["11111111-1111-4111-8111-111111111111"]
+    )
+    email: EmailStr = Field(..., description="Email", examples=["client@ukma.edu.ua"])
+    full_name: str = Field(..., description="Ім'я", examples=["Тестовий Клієнт"])
+    role: Role = Field(..., description="Роль", examples=["Client"])
+    is_blocked: bool = Field(..., description="Чи заблоковано обліковий запис")
+
+
+class UserBlockUpdate(BaseModel):
+    """Запит адміністратора на блокування або розблокування користувача (US-008, D-03)."""
+
+    is_blocked: bool = Field(..., description="Новий статус блокування: `true` або `false`")
+    reason: Annotated[str | None, StringConstraints(strip_whitespace=True, max_length=500)] = Field(
+        None, description="Необов'язкова причина блокування для журналу аудиту"
+    )
+
+
 class ProfileUpdate(BaseModel):
     """Зміна власного профілю (FR-017). Передаються лише поля, які треба змінити.
 

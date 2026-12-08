@@ -5,6 +5,7 @@ import Account from "./components/Account.jsx";
 import SlotSearch from "./components/SlotSearch.jsx";
 import BookingList from "./components/BookingList.jsx";
 import RoomManager from "./components/RoomManager.jsx";
+import AdminUsers from "./components/AdminUsers.jsx";
 import AuditLogList from "./components/AuditLogList.jsx";
 import LangSwitch from "./components/LangSwitch.jsx";
 import { getMessages, loadLang, saveLang } from "./i18n.js";
@@ -127,6 +128,7 @@ export default function App() {
         {current === "slots" && <SlotSearch session={session} lang={lang} />}
         {current === "bookings" && <BookingList session={session} lang={lang} />}
         {current === "rooms" && <RoomManager session={session} lang={lang} />}
+        {current === "users" && <AdminUsers session={session} lang={lang} />}
         {current === "audit" && <AuditLogList session={session} lang={lang} />}
         {current === "account" && (
           <Account session={session} lang={lang} onUserUpdate={handleUserUpdate} />

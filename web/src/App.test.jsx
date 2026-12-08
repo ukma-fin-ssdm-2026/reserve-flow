@@ -253,6 +253,83 @@ describe("App language switch (FR-004, TC-021)", () => {
     expect(screen.getByRole("button", { name: "Room Moderation" })).toBeTruthy();
     expect(await screen.findByText("Room 4-305")).toBeTruthy();
   });
+
+  it("дозволяє адміністратору блокувати й розблоковувати користувача з підтвердженням (US-008)", async () => {
+    let clientBlocked = false;
+    const makeUsers = () => [
+      {
+        id: "11111111-1111-4111-8111-111111111111",
+        email: "client@ukma.edu.ua",
+        full_name: "Тестовий Клієнт",
+        role: "Client",
+        is_blocked: clientBlocked,
+      },
+      {
+        id: "33333333-3333-4333-8333-333333333333",
+        email: "admin@ukma.edu.ua",
+        full_name: "Тестовий Адміністратор",
+        role: "Admin",
+        is_blocked: false,
+      },
+    ];
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url, options = {}) => {
+        if (String(url).includes("/admin/users/") && options.method === "PATCH") {
+          const body = JSON.parse(options.body);
+          clientBlocked = body.is_blocked;
+          return { ok: true, status: 200, json: async () => makeUsers()[0] };
+        }
+        if (String(url).includes("/admin/users")) {
+          const items = makeUsers();
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              items,
+              pagination: { limit: 20, offset: 0, total: items.length, has_more: false },
+            }),
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            items: [],
+            pagination: { limit: 20, offset: 0, total: 0, has_more: false },
+          }),
+        };
+      })
+    );
+
+    sessionStorage.setItem(
+      "reserve-flow-session",
+      JSON.stringify({
+        access_token: "jwt",
+        expires_in: 1800,
+        expires_at: Date.now() + 1800_000,
+        user: { full_name: "Test Admin", role: "Admin" },
+      })
+    );
+
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Користувачі" }));
+
+    expect(await screen.findByText("Тестовий Клієнт")).toBeTruthy();
+    expect(screen.getByText("Адміністратор захищений")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Заблокувати" }));
+    fireEvent.click(screen.getByRole("button", { name: "Підтвердити блокування" }));
+
+    expect(
+      await screen.findByText("Користувача заблоковано — активні сесії анульовано.")
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Розблокувати" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Розблокувати" }));
+    expect(await screen.findByText("Користувача розблоковано.")).toBeTruthy();
+  });
 });
 
 {/*Використання ШІ: для генерації тесту використано ШІ Gemini. Код перевірено учасником команди.*/}

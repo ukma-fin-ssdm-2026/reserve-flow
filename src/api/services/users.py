@@ -5,9 +5,15 @@ from uuid import UUID
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, func, select
 
-from models import Role, User
+from models import ActorType, AuditAction, AuditLog, EntityType, Role, User
 from security import hash_password, validate_password_strength, verify_password
-from services.exceptions import EmailAlreadyUsed, InvalidCurrentPassword, WeakPassword
+from services.exceptions import (
+    CannotBlockAdmin,
+    EmailAlreadyUsed,
+    InvalidCurrentPassword,
+    UserNotFound,
+    WeakPassword,
+)
 
 # Ролі, які можна обрати під час самостійної реєстрації. Адміністратора — ні.
 SELF_REGISTRATION_ROLES = frozenset({Role.CLIENT, Role.PROVIDER})
@@ -130,6 +136,43 @@ def change_password(
     user.password_hash = hash_password(new_password)
     session.add(user)
     session.commit()
+
+
+def set_user_blocked(
+    session: Session,
+    user_id: UUID,
+    *,
+    is_blocked: bool,
+    admin_id: UUID,
+    reason: str | None = None,
+) -> User:
+    """Блокує або розблоковує обліковий запис користувача й записує AuditLog (US-008, FR-012)."""
+    user = session.get(User, user_id)
+    if user is None:
+        raise UserNotFound(str(user_id))
+    if user.id == admin_id or user.role == Role.ADMIN:
+        raise CannotBlockAdmin(str(user_id))
+
+    action = AuditAction.USER_BLOCKED if is_blocked else AuditAction.USER_UNBLOCKED
+    try:
+        user.is_blocked = is_blocked
+        session.add(user)
+        session.add(
+            AuditLog(
+                actor_type=ActorType.USER,
+                user_id=admin_id,
+                action=action,
+                entity_type=EntityType.USER,
+                entity_id=user.id,
+                details=reason,
+            )
+        )
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+    session.refresh(user)
+    return user
 
 
 # Використання ШІ: код написано за допомогою ШІ Claude.
