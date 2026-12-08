@@ -3,11 +3,15 @@
 - Паролі зберігаються лише як bcrypt-хеші (pwdlib), SEC-001.
 - Access-токен — JWT HS256, підписаний секретом зі змінної JWT_SECRET (не в git).
   У payload: user_id (sub) і role; час життя — ACCESS_TOKEN_EXPIRE_MINUTES (за ADR 15–30 хв).
+- Токени з входу, реєстрації та зміни пароля містять pwd — відбиток поточного хешу пароля
+  (FR-017): після зміни пароля всі раніше видані токени перестають діяти (deps.py).
 
 Модуль не залежить від FastAPI і БД: його використовують deps.py, routes/auth.py,
 seed.py, mcp_server.py і тести.
 """
 
+import hashlib
+import hmac
 import os
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
@@ -77,7 +81,25 @@ def verify_dummy_password(password: str) -> None:
     verify_password(password, _dummy_hash())
 
 
-def create_access_token(user_id: str, role: str) -> str:
+# Довжина відбитка пароля в hex (128 біт): достатньо, щоб випадково не збігтися
+PASSWORD_FINGERPRINT_LENGTH = 32
+
+
+def password_fingerprint(password_hash: str) -> str:
+    """Відбиток хешу пароля для claim pwd.
+
+    Не сам хеш: payload JWT лише закодований (base64), а не зашифрований, тож bcrypt-хеш
+    у токені можна було б підбирати офлайн. HMAC із секретом сервера нічого не розкриває.
+    bcrypt щоразу бере нову сіль, тож після зміни пароля відбиток гарантовано інший.
+    """
+    digest = hmac.new(_secret().encode(), password_hash.encode(), hashlib.sha256).hexdigest()
+    return digest[:PASSWORD_FINGERPRINT_LENGTH]
+
+
+def create_access_token(user_id: str, role: str, password_hash: str | None = None) -> str:
+    """password_hash передають вхід, реєстрація і зміна пароля: тоді токен містить pwd
+    і стає недійсним після зміни пароля. Без нього токен створює лише серверний код
+    (MCP-сервер, тести) — підробити його без JWT_SECRET однаково неможливо."""
     now = datetime.now(timezone.utc)
     payload = {
         "sub": str(user_id),
@@ -86,6 +108,8 @@ def create_access_token(user_id: str, role: str) -> str:
         "iat": now,
         "exp": now + access_token_ttl(),
     }
+    if password_hash is not None:
+        payload["pwd"] = password_fingerprint(password_hash)
     return jwt.encode(payload, _secret(), algorithm=JWT_ALGORITHM)
 
 

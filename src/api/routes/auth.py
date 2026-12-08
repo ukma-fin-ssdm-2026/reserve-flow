@@ -8,7 +8,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlmodel import Session, func, select
 
 from config import API_PREFIX
@@ -69,7 +69,7 @@ def _weak_password_error(exc: WeakPassword, field: str) -> AppError:
 
 def _token_for(user: User) -> TokenOut:
     return TokenOut(
-        access_token=create_access_token(str(user.id), user.role.value),
+        access_token=create_access_token(str(user.id), user.role.value, user.password_hash),
         expires_in=int(access_token_ttl().total_seconds()),
         user=to_user_out(user),
     )
@@ -255,13 +255,14 @@ def patch_me(
 
 @router.post(
     "/me/password",
-    status_code=status.HTTP_204_NO_CONTENT,
+    response_model=TokenOut,
     summary="Змінити пароль",
     description=(
         "Змінює пароль поточного користувача після перевірки поточного пароля.\n\n"
+        "Усі раніше видані токени цього користувача (на всіх пристроях) одразу "
+        "перестають діяти — `401`. У відповіді — новий токен для поточної сесії.\n\n"
         "Невірний поточний пароль → `400 INVALID_CURRENT_PASSWORD`; "
-        "новий пароль не відповідає правилам → `422 VALIDATION_ERROR`.\n\n"
-        "Уже видані токени діють до кінця строку (`ACCESS_TOKEN_EXPIRE_MINUTES`)."
+        "новий пароль не відповідає правилам → `422 VALIDATION_ERROR`."
     ),
     responses=error_responses(400, 401, 422),
 )
@@ -269,9 +270,9 @@ def post_my_password(
     data: PasswordChange,
     current_user: CurrentUser,
     session: Annotated[Session, Depends(get_session)],
-) -> Response:
+) -> TokenOut:
     try:
-        change_password(
+        user = change_password(
             session,
             UUID(current_user.id),
             current_password=data.current_password,
@@ -285,4 +286,4 @@ def post_my_password(
         ) from None
     except WeakPassword as exc:
         raise _weak_password_error(exc, "new_password") from None
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    return _token_for(user)
