@@ -10,13 +10,25 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Path, Query, Response, status
-from sqlmodel import Session, func, select, update
+from sqlmodel import Session, delete, func, select, update
 
 from config import API_PREFIX
 from db import get_session
 from deps import get_current_user, require_role
 from errors import AppError, ErrorCode, error_responses
-from models import ActorType, AuditAction, AuditLog, EntityType, Booking, TimeSlot, Room
+from models import (
+    ActorType,
+    AuditAction,
+    AuditLog,
+    Booking,
+    EntityType,
+    Notification,
+    NotificationStatus,
+    Room,
+    TimeSlot,
+    User,
+    UserNotification,
+)
 from models import BookingStatus as DbBookingStatus
 from schemas.auth import Role, UserOut
 from schemas.bookings import (
@@ -29,7 +41,9 @@ from schemas.bookings import (
 from schemas.common import Page, PaginationParams, page_of, pagination_params
 from services import bookings as booking_engine
 from services.cancellation import can_cancel
+from services.email import notify_user_by_email
 from services.exceptions import SlotNotFound, SlotUnavailable
+from services.notifications import build_booking_decision_notification
 
 logger = logging.getLogger("reserve_flow.api")
 
@@ -327,19 +341,23 @@ def _audit_action_for_status(target_status: BookingStatus) -> AuditAction | None
 
 def _save_booking_status(
     session: Session,
-    booking_id: UUID,
-    expected_status: DbBookingStatus,
+    booking: Booking,
     target_status: BookingStatus,
     reason: str | None,
     current_user: UserOut,
     slot_to_release: TimeSlot | None,
-) -> None:
-    """Атомарно оновлює статус, звільняє слот і створює запис аудиту."""
+) -> UserNotification | None:
+    """Атомарно оновлює статус, звільняє слот, створює запис аудиту й сповіщення клієнту."""
+    booking_id = booking.id
+    expected_status = booking.status
     new_values: dict = {"status": DbBookingStatus(target_status.value)}
     if reason:
         new_values["rejection_reason"] = reason
 
     audit_action = _audit_action_for_status(target_status)
+    notification = build_booking_decision_notification(
+        session, booking, DbBookingStatus(target_status.value), reason
+    )
 
     try:
         # Compare-and-set захищає від паралельної зміни статусу.
@@ -377,10 +395,22 @@ def _save_booking_status(
                 )
             )
 
+        if notification is not None:
+            session.add(notification)
+
+        if target_status in (BookingStatus.CANCELLED, BookingStatus.REJECTED):
+            session.exec(
+                delete(Notification).where(
+                    Notification.booking_id == booking_id,
+                    Notification.status == NotificationStatus.PENDING,
+                )
+            )
+
         session.commit()
     except Exception:
         session.rollback()
         raise
+    return notification
 
 
 @router.patch(
@@ -400,17 +430,31 @@ def update_booking(
     _validate_booking_transition(booking, booking_in, current_user, session)
 
     slot_to_release = _slot_to_release_on_cancellation(session, booking, booking_in.status)
-    expected_status = booking.status
 
-    _save_booking_status(
+    notification = _save_booking_status(
         session=session,
-        booking_id=booking_id,
-        expected_status=expected_status,
+        booking=booking,
         target_status=booking_in.status,
         reason=booking_in.reason,
         current_user=current_user,
         slot_to_release=slot_to_release,
     )
+
+    if notification is not None:
+        client_user = session.get(User, booking.client_id)
+        if client_user is not None:
+            subject = (
+                "Reserve Flow: бронювання підтверджено"
+                if booking_in.status == BookingStatus.CONFIRMED
+                else "Reserve Flow: бронювання відхилено"
+            )
+            notify_user_by_email(
+                session,
+                to_email=client_user.email,
+                subject=subject,
+                body=f"{notification.message_ua}\n\n{notification.message_en}",
+                entity_id=notification.id,
+            )
 
     session.refresh(booking)
     return _to_out(booking, _load_slot_info(session, [booking]).get(booking.slot_id))

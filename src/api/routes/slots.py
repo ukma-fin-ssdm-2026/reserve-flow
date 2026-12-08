@@ -15,11 +15,22 @@ from db import get_session
 from deps import get_current_user, require_role
 from errors import AppError, ErrorCode, ErrorDetail, error_responses
 from mocks import KYIV
-from models import Booking, BookingStatus, Room, TimeSlot
+from models import (
+    ActorType,
+    AuditAction,
+    AuditLog,
+    Booking,
+    BookingStatus,
+    EntityType,
+    ModerationStatus,
+    Room,
+    TimeSlot,
+)
 from schemas.auth import Role, UserOut
 from schemas.common import Page, PaginationParams, page_of, pagination_params
 from schemas.rooms import BuildingEnum
 from schemas.slots import SlotOut, SlotPatchIn
+from services.rooms import provider_not_blocked
 
 # Усі кінцеві точки потребують токена (D-06, default deny): без нього -> 401.
 router = APIRouter(
@@ -94,7 +105,12 @@ def _free_slots_query():
     return (
         select(TimeSlot)
         .join(Room, TimeSlot.room_id == Room.id)
-        .where(TimeSlot.is_available.is_(True), ~active_booking)
+        .where(
+            TimeSlot.is_available.is_(True),
+            Room.moderation_status == ModerationStatus.APPROVED,
+            provider_not_blocked(),
+            ~active_booking,
+        )
     )
 
 
@@ -237,10 +253,20 @@ def patch_slot(
                 "Слот має активне бронювання. Потрібне окреме підтвердження для скасування.",
             )
 
-    # 4. Збереження змін у БД
+    # 4. Збереження змін і запис аудиту (FR-008, FR-013) в одній транзакції
     slot.is_available = payload.is_available
     slot.closure_reason = None if payload.is_available else payload.closure_reason
     session.add(slot)
+    session.add(
+        AuditLog(
+            actor_type=ActorType.USER,
+            user_id=UUID(str(current_user.id)),
+            action=AuditAction.SLOT_STATUS_CHANGED,
+            entity_type=EntityType.TIME_SLOT,
+            entity_id=slot.id,
+            details=slot.closure_reason,
+        )
+    )
     session.commit()
     session.refresh(slot)
 

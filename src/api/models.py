@@ -59,6 +59,12 @@ class NotificationStatus(str, Enum):
     FAILED = "Failed"
 
 
+class UserNotificationType(str, Enum):
+    BOOKING_CONFIRMED = "BookingConfirmed"
+    BOOKING_REJECTED = "BookingRejected"
+    BOOKING_REMINDER = "BookingReminder"
+
+
 class ActorType(str, Enum):
     USER = "User"
     SYSTEM = "System"
@@ -73,8 +79,10 @@ class AuditAction(str, Enum):
     ROOM_REQUEST_SUBMITTED = "RoomRequestSubmitted"
     ROOM_APPROVED = "RoomApproved"
     ROOM_REJECTED = "RoomRejected"
+    ROOM_PROVIDER_CHANGED = "RoomProviderChanged"
     USER_BLOCKED = "UserBlocked"
     USER_UNBLOCKED = "UserUnblocked"
+    USER_ROLE_CHANGED = "UserRoleChanged"
     NOTIFICATION_FAILED = "NotificationFailed"
 
 
@@ -192,6 +200,9 @@ class Booking(SQLModel, table=True):
 
 class Notification(SQLModel, table=True):
     __tablename__ = "notifications"
+    __table_args__ = (
+        Index("ix_notifications_status_scheduled", "status", "scheduled_time"),  # PERF-002
+    )
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     booking_id: uuid.UUID = Field(
@@ -202,6 +213,21 @@ class Notification(SQLModel, table=True):
         default=NotificationStatus.PENDING, sa_column=_enum(NotificationStatus)
     )
     retry_count: int = Field(default=0)
+
+
+class UserNotification(SQLModel, table=True):
+    """Внутрішнє сповіщення клієнта про зміну статусу бронювання (US-004, TC-010)."""
+
+    __tablename__ = "user_notifications"
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    user_id: uuid.UUID = Field(foreign_key="users.id", index=True)
+    booking_id: uuid.UUID | None = Field(default=None, foreign_key="bookings.id")
+    event_type: UserNotificationType = Field(sa_column=_enum(UserNotificationType))
+    message_ua: str
+    message_en: str
+    is_read: bool = Field(default=False)
+    created_at: datetime = Field(default_factory=_now, sa_column=_ts())
 
 
 class AuditLog(SQLModel, table=True):

@@ -20,7 +20,21 @@ afterEach(() => {
 describe("i18n (FR-004)", () => {
   it("словники uk та en мають однакові ключі верхнього і вкладених рівнів", () => {
     expect(Object.keys(MESSAGES.en).sort()).toEqual(Object.keys(MESSAGES.uk).sort());
-    for (const section of ["tabs", "roles", "statuses", "actions", "filters", "slots", "bookings"]) {
+    for (const section of [
+      "tabs",
+      "roles",
+      "statuses",
+      "actions",
+      "filters",
+      "slots",
+      "bookings",
+      "notifications",
+      "audit",
+      "password",
+      "account",
+      "rooms",
+      "users",
+    ]) {
       expect(Object.keys(MESSAGES.en[section]).sort()).toEqual(
         Object.keys(MESSAGES.uk[section]).sort()
       );

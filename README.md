@@ -35,6 +35,7 @@
 * **Перевірка стану (Healthcheck):** [https://reserve-flow.onrender.com/api/v1/health](https://reserve-flow.onrender.com/api/v1/health)
 * **Веб-інтерфейс (GitHub Pages → API на Render):** [https://ukma-fin-ssdm-2026.github.io/reserve-flow/app/](https://ukma-fin-ssdm-2026.github.io/reserve-flow/app/) — вхід, пошук і бронювання слотів, заявки постачальника; локальний запуск — [`web/README.md`](web/README.md)
 * **Статична документація OpenAPI (GitHub Pages):** [https://ukma-fin-ssdm-2026.github.io/reserve-flow/](https://ukma-fin-ssdm-2026.github.io/reserve-flow/)
+* **Лише HTTPS (SEC-001):** TLS дає Render, а застосунок за заголовком проксі `X-Forwarded-Proto` перенаправляє http на https (`308`, метод і тіло зберігаються) і додає до відповідей `Strict-Transport-Security` ([`src/api/https_only.py`](src/api/https_only.py)). Локальний http без проксі не змінюється.
 
 ## Запуск API (Локальна розробка)
 
@@ -53,7 +54,16 @@ uvicorn main:app --app-dir src/api --reload --port 3000
 python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
+**Обліковий запис і ролі** (FR-001, FR-012): окремої реєстрації з паролем немає. Акаунт створюється під час першого входу через Microsoft (див. нижче), і новий користувач завжди клієнт. Роль постачальника чи адміністратора призначає адміністратор: `PATCH /api/v1/admin/users/{id}/role` або список «Користувачі» в адмінці. Зміна записується в журнал дій (`UserRoleChanged`), а старий токен користувача одразу перестає діяти. Вхід з паролем (`POST /api/v1/auth/token`) лишився для тестових акаунтів.
+
+**Мій акаунт** (FR-017): `PATCH /api/v1/auth/me` змінює ім'я та налаштування нагадувань, `POST /api/v1/auth/me/password` — пароль (потрібен поточний). У веб-інтерфейсі — вкладка «Мій акаунт».
+
 **Вхід** (ADR-003): `POST /api/v1/auth/token` з email і паролем повертає JWT (строк дії — `ACCESS_TOKEN_EXPIRE_MINUTES`, 30 хв). Тестові користувачі після seed: `client@ukma.edu.ua`, `provider@ukma.edu.ua`, `admin@ukma.edu.ua`; пароль — ваш `SEED_USER_PASSWORD`. У Swagger UI вставте `access_token` у **Authorize**.
+
+**Вхід через Microsoft** (FR-001): кнопка «Увійти через Microsoft (пошта НаУКМА)» у вебінтерфейсі. Браузер отримує від Microsoft Entra ID підписаний `id_token`, а `POST /api/v1/auth/microsoft` перевіряє підпис ключами Microsoft, тенант НаУКМА, застосунок, строк дії, nonce і домен `@ukma.edu.ua`. Вигадану пошту так не ввести, а ім'я береться з токена. Новий користувач стає клієнтом без пароля. Вхід вмикається змінною `ENTRA_CLIENT_ID`, без неї кнопки немає. Щоб увімкнути:
+1. Зареєструйте застосунок у [Entra ID](https://entra.microsoft.com) → *App registrations* → *New registration*, тип акаунтів *Accounts in any organizational directory* (або лише НаУКМА, якщо реєструє адміністратор університету).
+2. *Authentication* → платформа *Single-page application*: redirect URI `http://localhost:5173/` і `https://ukma-fin-ssdm-2026.github.io/reserve-flow/app/`; увімкніть *ID tokens (used for implicit and hybrid flows)*.
+3. Задайте `ENTRA_CLIENT_ID` (*Application (client) ID*) у `.env` або в Render. `ENTRA_TENANT_ID` за замовчуванням — тенант НаУКМА.
 
 Адреса Swagger UI після локального запуску: [http://localhost:3000/api-docs](http://localhost:3000/api-docs)
 
@@ -191,6 +201,7 @@ RESERVE_FLOW_ROLE=provider python src/api/mcp_server.py
 | 8 | Рефакторинг | [звіт SonarQube Cloud](docs/refactoring/sonarcloud-report.md), [CHANGELOG](CHANGELOG.md) | [`Labs/Lab08/`](Labs/Lab08/) |
 | 9 | Надійність | [пошук ризиків](docs/reliability/scavenger-hunt.md), [звіт про надійність](docs/reliability/reliability-report.md), [тести надійності](tests/reliability/) | [`Labs/Lab09/`](Labs/Lab09/) |
 | 10 | Аналітика CI/CD (DORA) | [сирі дані запусків](docs/ci-cd/metrics-raw.md), [звіт DORA і план покращень](docs/ci-cd/dora-summary.md), [докази](docs/ci-cd/evidence/) | [`Labs/Lab10/`](Labs/Lab10/) |
+| 11 | Фінальний захист | [фінальний звіт](Labs/final-report.md), [реліз `v1.2.0`](https://github.com/ukma-fin-ssdm-2026/reserve-flow/releases/tag/v1.2.0), [вебінтерфейс](https://ukma-fin-ssdm-2026.github.io/reserve-flow/app/), есе-рефлексії `Labs/reflection_*.md` | [`Labs/`](Labs/) |
 | — | Проміжне оцінювання | [розгортання і демо](Labs/midterm-presentation.txt) | — |
 
 ## Робочий процес

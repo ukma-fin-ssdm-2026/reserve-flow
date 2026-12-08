@@ -1,15 +1,41 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "../api.js";
+import { consumeMicrosoftRedirect, startMicrosoftLogin } from "../microsoft.js";
 import { getMessages, translateError } from "../i18n.js";
 import LangSwitch from "./LangSwitch.jsx";
 
-/** Форма входу: email + пароль → JWT (POST /auth/token, ADR-003). */
+/**
+ * Форма входу: email + пароль → JWT (POST /auth/token, ADR-003).
+ * Якщо на сервері ввімкнено вхід через Microsoft (FR-001), додається кнопка входу
+ * корпоративним акаунтом НаУКМА; після повернення з Microsoft токен обмінюється на JWT.
+ */
 export default function Login({ onLogin, lang = "uk", onLangChange }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [microsoft, setMicrosoft] = useState(null);
   const t = getMessages(lang);
+
+  useEffect(() => {
+    // Повернення зі сторінки входу Microsoft: #id_token=... у фрагменті URL
+    const result = consumeMicrosoftRedirect();
+    if (result?.idToken) {
+      setLoading(true);
+      api
+        .microsoftLogin(result.idToken, result.nonce)
+        .then(onLogin)
+        .catch((err) => setError(err.status === 403 ? err.message : t.microsoftFailed))
+        .finally(() => setLoading(false));
+    } else if (result?.error) {
+      setError(t.microsoftFailed);
+    }
+    // Кнопку показуємо лише коли сервер має ENTRA_CLIENT_ID
+    api
+      .microsoftConfig()
+      .then((config) => setMicrosoft(config?.enabled ? config : null))
+      .catch(() => setMicrosoft(null));
+  }, []);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -65,10 +91,24 @@ export default function Login({ onLogin, lang = "uk", onLangChange }) {
       <button type="submit" disabled={loading}>
         {loading ? t.signingIn : t.signIn}
       </button>
+      {microsoft && (
+        <>
+          <p className="divider muted">{t.or}</p>
+          <button
+            type="button"
+            className="secondary microsoft"
+            disabled={loading}
+            onClick={() => startMicrosoftLogin(microsoft)}
+          >
+            {t.microsoftSignIn}
+          </button>
+        </>
+      )}
       <p className="hint">
         {t.testAccounts} <code>client@ukma.edu.ua</code>, <code>provider@ukma.edu.ua</code>,{" "}
         <code>admin@ukma.edu.ua</code>
       </p>
+      {microsoft && <p className="hint">{t.newAccountHint}</p>}
     </form>
   );
 }
