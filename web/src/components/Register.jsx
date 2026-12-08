@@ -25,8 +25,8 @@ export default function Register({ onLogin, onShowLogin, lang = "uk", onLangChan
 
   async function handleSubmit(event) {
     event.preventDefault();
-    if (role === "Provider" && !email.trim().toLowerCase().endsWith("@ukma.edu.ua")) {
-      setError(t.register.providerEmailRequired);
+    if (!email.trim().toLowerCase().endsWith("@ukma.edu.ua")) {
+      setError(t.register.ukmaEmailRequired);
       return;
     }
     const problems = passwordProblems(password);
@@ -82,9 +82,13 @@ export default function Register({ onLogin, onShowLogin, lang = "uk", onLangChan
           autoComplete="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
+          aria-describedby="email-hint"
           required
         />
       </label>
+      <p id="email-hint" className="hint">
+        {t.register.ukmaEmailHint}
+      </p>
       <label>
         {t.authFieldLabel}
         <input
@@ -106,7 +110,6 @@ export default function Register({ onLogin, onShowLogin, lang = "uk", onLangChan
           <option value="Provider">{t.register.roleProvider}</option>
         </select>
       </label>
-      {role === "Provider" && <p className="hint">{t.register.providerEmailHint}</p>}
       {error && (
         <p className="error" role="alert">
           {error}
