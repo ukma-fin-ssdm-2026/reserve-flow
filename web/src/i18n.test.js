@@ -30,7 +30,7 @@ describe("i18n (FR-004)", () => {
       "bookings",
       "notifications",
       "audit",
-      "register",
+      "password",
       "account",
       "rooms",
       "users",

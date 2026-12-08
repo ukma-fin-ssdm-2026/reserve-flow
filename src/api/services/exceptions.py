@@ -9,10 +9,6 @@ class SlotUnavailable(Exception):
     """Слот закрито постачальником або він має активне бронювання (-> 409 SLOT_UNAVAILABLE)."""
 
 
-class EmailAlreadyUsed(Exception):
-    """Користувач із таким email уже існує (-> 409 EMAIL_ALREADY_USED)."""
-
-
 class WeakPassword(Exception):
     """Пароль не відповідає правилам надійності (-> 422 VALIDATION_ERROR).
 
@@ -46,6 +42,10 @@ class InvalidRoomModerationTransition(Exception):
 
 class UserNotFound(Exception):
     """Користувача з таким id не існує (-> 404 NOT_FOUND)."""
+
+
+class CannotChangeAdminRole(Exception):
+    """Спроба змінити власну роль або роль іншого адміністратора (-> 403 FORBIDDEN)."""
 
 
 class CannotBlockAdmin(Exception):

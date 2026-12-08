@@ -1,7 +1,7 @@
 """Схеми автентифікації (ADR-003, L5-12)."""
 
 from enum import Enum
-from typing import Annotated, Literal
+from typing import Annotated
 
 from pydantic import BaseModel, EmailStr, Field, StringConstraints, model_validator
 
@@ -38,42 +38,6 @@ _PASSWORD_RULES_TEXT = (
     "щонайменше 8 символів, хоча б одна літера й одна цифра, "
     "не більше 72 байтів у UTF-8 (обмеження bcrypt)"
 )
-ALLOWED_EMAIL_DOMAIN = "@ukma.edu.ua"
-
-
-class RegisterRequest(BaseModel):
-    """Дані для самостійної реєстрації (FR-001)."""
-
-    email: EmailStr = Field(
-        ...,
-        description=(
-            "Корпоративний email домену `@ukma.edu.ua`; "
-            "має бути унікальним (без урахування регістру)"
-        ),
-        examples=["student@ukma.edu.ua"],
-    )
-    full_name: FullName = Field(
-        ..., description="Ім'я та прізвище (2–100 символів)", examples=["Олена Петренко"]
-    )
-    password: str = Field(
-        ...,
-        min_length=1,
-        max_length=128,
-        description=f"Пароль: {_PASSWORD_RULES_TEXT}",
-        examples=["your-password1"],
-    )
-    # Адміністратора самостійно зареєструвати не можна: лише клієнт або постачальник.
-    role: Literal[Role.CLIENT, Role.PROVIDER] = Field(
-        Role.CLIENT,
-        description="Роль нового користувача: `Client` (за замовчуванням) або `Provider`",
-        examples=["Client"],
-    )
-
-    @model_validator(mode="after")
-    def _check_email_domain(self) -> "RegisterRequest":
-        if not self.email.lower().endswith(ALLOWED_EMAIL_DOMAIN):
-            raise ValueError("Реєстрація дозволена лише з корпоративною поштою @ukma.edu.ua")
-        return self
 
 
 class MicrosoftLoginRequest(BaseModel):
@@ -146,6 +110,12 @@ class UserBlockUpdate(BaseModel):
     reason: Annotated[str | None, StringConstraints(strip_whitespace=True, max_length=500)] = Field(
         None, description="Необов'язкова причина блокування для журналу аудиту"
     )
+
+
+class UserRoleUpdate(BaseModel):
+    """Запит адміністратора на зміну ролі користувача (FR-001, FR-012)."""
+
+    role: Role = Field(..., description="Нова роль: `Client`, `Provider` або `Admin`")
 
 
 class ProfileUpdate(BaseModel):

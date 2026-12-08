@@ -42,7 +42,7 @@ UI -down-> BookCtrl
 UI -down-> AdminCtrl
 
 ' --- API -> Domain Services ---
-AuthCtrl -down-> UserService : register / authenticate /\nget_current_user (FR-001, FR-002)
+AuthCtrl -down-> UserService : microsoft_login / authenticate /\nget_current_user (FR-001, FR-002)
 RoomCtrl -down-> RoomService : search_available / set_slot_status /\nsubmit_room_request (FR-003, FR-008, FR-009, FR-011)
 BookCtrl -down-> BookService : create_booking / cancel_booking /\ndecide_booking (FR-005, FR-007, FR-010)
 AdminCtrl -down-> AuditService : query (FR-013)

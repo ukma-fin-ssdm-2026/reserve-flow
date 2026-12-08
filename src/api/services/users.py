@@ -1,4 +1,5 @@
-"""User & Auth Service: реєстрація (FR-001) і керування власним акаунтом (FR-017), HLD 4.2.2."""
+"""User & Auth Service: обліковий запис через Microsoft (FR-001), ролі й блокування від
+адміністратора (FR-012) і керування власним акаунтом (FR-017), HLD 4.2.2."""
 
 from uuid import UUID
 
@@ -9,58 +10,11 @@ from models import ActorType, AuditAction, AuditLog, EntityType, Role, User
 from security import hash_password, validate_password_strength, verify_password
 from services.exceptions import (
     CannotBlockAdmin,
-    EmailAlreadyUsed,
+    CannotChangeAdminRole,
     InvalidCurrentPassword,
     UserNotFound,
     WeakPassword,
 )
-
-# Ролі, які можна обрати під час самостійної реєстрації. Адміністратора — ні.
-SELF_REGISTRATION_ROLES = frozenset({Role.CLIENT, Role.PROVIDER})
-ALLOWED_EMAIL_DOMAIN = "@ukma.edu.ua"
-
-
-def email_exists(session: Session, email: str) -> bool:
-    statement = select(User.id).where(func.lower(User.email) == email.lower())
-    return session.exec(statement).first() is not None
-
-
-def register_user(
-    session: Session, *, email: str, full_name: str, password: str, role: Role
-) -> User:
-    """Створює користувача з bcrypt-хешем пароля і повертає його.
-
-    Email зберігається в нижньому регістрі: вхід (routes/auth.py) теж порівнює
-    email без урахування регістру, тож Client@x і client@x — один акаунт.
-    """
-    if role not in SELF_REGISTRATION_ROLES:
-        # Схема RegisterRequest це вже відсікає; перевірка тут — на випадок іншого виклику.
-        raise ValueError(f"Роль {role.value} не можна обрати під час реєстрації")
-
-    _check_strength(password)
-
-    normalized_email = email.lower()
-    if not normalized_email.endswith(ALLOWED_EMAIL_DOMAIN):
-        raise ValueError("Реєстрація дозволена лише з корпоративною поштою @ukma.edu.ua")
-    if email_exists(session, normalized_email):
-        raise EmailAlreadyUsed(normalized_email)
-
-    user = User(
-        email=normalized_email,
-        full_name=full_name,
-        password_hash=hash_password(password),
-        role=role,
-    )
-    session.add(user)
-    try:
-        session.commit()
-    except IntegrityError:
-        # Два одночасні запити з тим самим email: другий упирається в UNIQUE(email).
-        session.rollback()
-        raise EmailAlreadyUsed(normalized_email) from None
-    session.refresh(user)
-    return user
-
 
 # Користувачі, що входять лише через Microsoft, не мають пароля: такий хеш
 # не перевіряється жодним паролем (security.verify_password -> False).
@@ -167,6 +121,44 @@ def set_user_blocked(
                 entity_type=EntityType.USER,
                 entity_id=user.id,
                 details=reason,
+            )
+        )
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+    session.refresh(user)
+    return user
+
+
+def set_user_role(session: Session, user_id: UUID, *, role: Role, admin_id: UUID) -> User:
+    """Змінює роль користувача й записує AuditLog `UserRoleChanged` (FR-001, FR-012).
+
+    Самостійно обрати роль не можна: новий користувач завжди клієнт, а постачальника
+    чи адміністратора призначає адміністратор. Власну роль і роль іншого адміністратора
+    змінити не можна, щоб система не лишилась без адміністратора.
+    Наявні токени користувача одразу стають недійсними (роль у JWT уже не збігається).
+    """
+    user = session.get(User, user_id)
+    if user is None:
+        raise UserNotFound(str(user_id))
+    if user.id == admin_id or user.role == Role.ADMIN:
+        raise CannotChangeAdminRole(str(user_id))
+    if user.role == role:
+        return user
+
+    previous = user.role
+    try:
+        user.role = role
+        session.add(user)
+        session.add(
+            AuditLog(
+                actor_type=ActorType.USER,
+                user_id=admin_id,
+                action=AuditAction.USER_ROLE_CHANGED,
+                entity_type=EntityType.USER,
+                entity_id=user.id,
+                details=f"{previous.value} -> {role.value}",
             )
         )
         session.commit()
