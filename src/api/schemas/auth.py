@@ -76,6 +76,41 @@ class RegisterRequest(BaseModel):
         return self
 
 
+class MicrosoftLoginRequest(BaseModel):
+    """id_token від Microsoft Entra ID і nonce, з яким браузер почав вхід."""
+
+    id_token: str = Field(
+        ...,
+        min_length=1,
+        max_length=16384,
+        description="Підписаний `id_token`, який Microsoft повернув після входу",
+        examples=["<header>.<payload>.<signature>"],
+    )
+    nonce: str = Field(
+        ...,
+        min_length=16,
+        max_length=128,
+        description="Випадковий рядок, який браузер передав Microsoft перед входом",
+        examples=["3f1c0a9b7e2d4c6f8a1b"],
+    )
+
+
+class MicrosoftLoginConfig(BaseModel):
+    """Публічні параметри входу через Microsoft для фронтенду."""
+
+    enabled: bool = Field(..., description="Чи ввімкнено вхід через Microsoft", examples=[True])
+    tenant_id: str | None = Field(
+        None,
+        description="ID тенанта Entra ID (НаУКМА)",
+        examples=["b8cbfe43-c90c-4bea-84ae-be5d6d8a5f52"],
+    )
+    client_id: str | None = Field(
+        None,
+        description="ID застосунку в Entra ID",
+        examples=["00000000-0000-0000-0000-000000000000"],
+    )
+
+
 class UserOut(BaseModel):
     """Публічні дані поточного користувача."""
 

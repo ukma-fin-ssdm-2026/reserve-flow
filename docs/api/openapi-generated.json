@@ -152,6 +152,100 @@
         }
       }
     },
+    "/api/v1/auth/microsoft/config": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Параметри входу через Microsoft",
+        "description": "Публічні параметри для фронтенду: чи ввімкнено вхід через Microsoft Entra ID університету, ID тенанта і застосунку. Вхід вмикається змінною `ENTRA_CLIENT_ID`.",
+        "operationId": "microsoft_config_api_v1_auth_microsoft_config_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MicrosoftLoginConfig"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/microsoft": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Увійти через Microsoft (корпоративна пошта НаУКМА)",
+        "description": "Приймає `id_token`, який Microsoft Entra ID повернув після входу, і nonce, з яким браузер почав вхід. Сервер перевіряє підпис токена ключами Microsoft, застосунок (`aud`), тенант НаУКМА (`iss`, `tid`), строк дії і nonce, а пошта має бути `@ukma.edu.ua`. Ім'я береться з токена.\n\nЯкщо користувача з цією поштою ще немає, створюється клієнт (`Client`) без пароля. Роль постачальника призначає адміністратор.\n\nНевалідний токен → `401`; пошта не з домену університету або акаунт заблоковано → `403`; вхід через Microsoft не налаштовано → `503`.",
+        "operationId": "microsoft_login_api_v1_auth_microsoft_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MicrosoftLoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Немає токена або токен недійсний",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостатньо прав або ресурс належить іншому користувачу",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Помилка валідації вхідних даних",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Сервіс тимчасово недоступний (БД не відповіла вчасно), повторіть пізніше",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/me": {
       "get": {
         "tags": [
@@ -2316,6 +2410,85 @@
         ],
         "title": "HealthOut",
         "description": "Стан API і його залежностей — без внутрішніх деталей (хост, текст помилки)."
+      },
+      "MicrosoftLoginConfig": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "description": "Чи ввімкнено вхід через Microsoft",
+            "examples": [
+              true
+            ]
+          },
+          "tenant_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tenant Id",
+            "description": "ID тенанта Entra ID (НаУКМА)",
+            "examples": [
+              "b8cbfe43-c90c-4bea-84ae-be5d6d8a5f52"
+            ]
+          },
+          "client_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id",
+            "description": "ID застосунку в Entra ID",
+            "examples": [
+              "00000000-0000-0000-0000-000000000000"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "MicrosoftLoginConfig",
+        "description": "Публічні параметри входу через Microsoft для фронтенду."
+      },
+      "MicrosoftLoginRequest": {
+        "properties": {
+          "id_token": {
+            "type": "string",
+            "maxLength": 16384,
+            "minLength": 1,
+            "title": "Id Token",
+            "description": "Підписаний `id_token`, який Microsoft повернув після входу",
+            "examples": [
+              "<header>.<payload>.<signature>"
+            ]
+          },
+          "nonce": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 16,
+            "title": "Nonce",
+            "description": "Випадковий рядок, який браузер передав Microsoft перед входом",
+            "examples": [
+              "3f1c0a9b7e2d4c6f8a1b"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id_token",
+          "nonce"
+        ],
+        "title": "MicrosoftLoginRequest",
+        "description": "id_token від Microsoft Entra ID і nonce, з яким браузер почав вхід."
       },
       "ModerationStatusEnum": {
         "type": "string",
