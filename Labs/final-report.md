@@ -1,9 +1,9 @@
 # Фінальний звіт — Reserve Flow (Team 3)
 
 **Команда:** Анастасія Покормяк (@zarizanakulbabka), Анастасія Лавришин (@magicteamwinx), Марія Ромах (@regjine), Іван Балабанов (@Ivan-Balabanov)
-**Версія:** `1.1.0` ([CHANGELOG](../CHANGELOG.md), тег `v1.1.0`) · **Стан:** `main` на 08.12.2026
+**Версія:** `1.2.0` ([CHANGELOG](../CHANGELOG.md), тег `v1.2.0`) · **Стан:** `main` на 08.12.2026
 
-**Reserve Flow** — система бронювання приміщень НаУКМА. Вона складається з REST API (FastAPI + PostgreSQL) і вебінтерфейсу (React + Vite). Клієнт шукає вільний слот і бронює його, постачальник підтверджує або відхиляє заявку, а система не дає двічі забронювати один слот.
+**Reserve Flow** — система бронювання приміщень НаУКМА. Вона складається з REST API (FastAPI + PostgreSQL) і вебінтерфейсу (React + Vite). Клієнт шукає вільний слот і бронює його, постачальник підтверджує або відхиляє заявку, а система не дає двічі забронювати один слот. Адміністратор модерує приміщення, блокує користувачів і переглядає журнал дій. За добу до бронювання клієнт отримує нагадування.
 
 ---
 
@@ -17,10 +17,14 @@
 - **US-006 / FR-007 — скасування** клієнтом не пізніше ніж за 2 год, слот при цьому звільняється.
 - **US-004 / FR-010 — постачальник підтверджує або відхиляє** заявку з обов'язковою причиною.
 - **US-003 / FR-008, FR-009 — постачальник закриває або відкриває слот** з причиною. Якщо на слоті є активне бронювання, потрібне додаткове підтвердження.
-- **FR-001, FR-002 — вхід з JWT і RBAC** для трьох ролей. Чужі дані повертають `403`/`404`.
-- **FR-013 — журнал дій:** кожна зміна статусу пишеться в `AuditLog`.
-- **Вебінтерфейс:** вхід, пошук і бронювання, списки бронювань за роллю з діями, адаптивна верстка для телефона.
-- **FR-004 — інтерфейс українською й англійською** з перемикачем мови (#529).
+- **FR-001, FR-002 — реєстрація, вхід з JWT і RBAC** для трьох ролей. Самостійна реєстрація лише з поштою `@ukma.edu.ua` ([#534](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/534), [#536](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/536), [#538](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/538)). Вхід через Microsoft Entra ID НаУКМА з перевіркою підписаного токена ([#537](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/537)). Чужі дані повертають `403`/`404`.
+- **FR-017 / US-009 — «Мій акаунт»:** зміна імені, налаштувань нагадувань і пароля ([#534](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/534)).
+- **FR-011 — модерація приміщень:** постачальник подає запит на нове приміщення або зміну, адміністратор погоджує чи відхиляє з причиною ([#535](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/535)).
+- **FR-012 / US-008 — блокування користувачів** адміністратором. Заблокований одразу втрачає доступ навіть з уже виданим токеном ([#539](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/539)).
+- **FR-013 — журнал дій:** кожна зміна пишеться в `AuditLog`, адміністратор переглядає й фільтрує журнал ([#533](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/533)).
+- **FR-014, FR-015 / US-005, PERF-002, REL-002 — сповіщення й нагадування:** email і сповіщення у вебінтерфейсі про рішення щодо бронювання ([#541](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/541)). Фоновий планувальник надсилає нагадування за 24 год ([#542](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/542)). Невдалу відправку повторюємо до 3 разів із затримкою 1, 2, 4 хв ([#543](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/543)).
+- **Вебінтерфейс:** вхід і реєстрація, пошук і бронювання, бронювання за роллю з діями, «Мої приміщення» постачальника, модерація, користувачі й журнал дій адміністратора, сповіщення, адаптивна верстка для телефона ([#522](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/522)).
+- **FR-004 — інтерфейс українською й англійською** з перемикачем мови ([#529](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/529)).
 
 Частково зроблені й не зроблені вимоги, з причинами, описано в розділі 4.
 
@@ -38,7 +42,12 @@
 
 **Тестові акаунти:** `client@ukma.edu.ua` (клієнт), `provider@ukma.edu.ua` (постачальник), `admin@ukma.edu.ua` (адміністратор). Пароль задає змінна `SEED_USER_PASSWORD` (секрет у Render). Для демо його надаємо викладачеві на захисті, а локально це ваше значення з `.env`. Під час старту `seed.py` додає майбутні слоти на 14 днів, тож у демо завжди є що забронювати (#523).
 
-**Сценарій демо:** клієнт знаходить слот → бронює з метою → постачальник бачить заявку з часом і аудиторією → підтверджує → клієнт бачить статус «Підтверджено» і може скасувати бронювання.
+**Сценарій демо:**
+1. Клієнт реєструється з поштою `@ukma.edu.ua`, знаходить слот і бронює його з метою.
+2. Постачальник бачить заявку з часом і аудиторією та підтверджує її.
+3. Клієнт бачить статус «Підтверджено» і сповіщення, може скасувати бронювання.
+4. Постачальник подає запит на нове приміщення, адміністратор його погоджує.
+5. Адміністратор блокує користувача і бачить усі дії в журналі.
 
 Перший запит після простою може тривати до хвилини, поки «прокидається» безкоштовний інстанс Render.
 
@@ -53,10 +62,10 @@
   - UML;
   - тести продуктивності;
   - `web` (Vitest і збірка UI).
-- **Тести й покриття:** 381 тест pytest і 19 тестів Vitest. Покриття API **98 %** за рядками й гілками, у CI діє поріг ≥ 80 % для кожного файлу. Звіт `htmlcov` зберігається як артефакт кожного запуску. Деталі — у [стратегії](../docs/testing/testing-strategy.md) і [плані тестування](../docs/validation/test-plan.md).
+- **Тести й покриття:** 504 тести pytest і 50 тестів Vitest. Покриття API **97 %** за рядками й гілками, у CI діє поріг ≥ 80 % для кожного файлу. Звіт `htmlcov` зберігається як артефакт кожного запуску. Деталі — у [стратегії](../docs/testing/testing-strategy.md) і [плані тестування](../docs/validation/test-plan.md).
 - **Статичний аналіз:** у [static-analysis.md](../docs/code-quality/static-analysis.md) описано знайдену й виправлену вразливість (CORS `*` разом із credentials). Огляд коду, згенерованого ШІ, — у [review-log.md](../docs/validation/review-log.md).
-- **SonarQube Cloud до і після рефакторингу:** [sonarcloud-report.md](../docs/refactoring/sonarcloud-report.md). Наприклад, Cognitive Complexity у `search_slots` знизилась з 19 до 3, а в `check_traceability.py` — з 23 до 1. Quality Gate — Passed.
-- **SemVer і CHANGELOG:** `1.0.0` → `1.0.1` (рефакторинг) → `1.1.0` (надійність, UI, багатомовність). Версії `1.0.1` і `1.1.0` мають теги, усі три мають записи в [CHANGELOG](../CHANGELOG.md).
+- **SonarQube Cloud до і після рефакторингу:** [sonarcloud-report.md](../docs/refactoring/sonarcloud-report.md). Наприклад, Cognitive Complexity у `search_slots` знизилась з 19 до 3, а в `check_traceability.py` — з 23 до 1. Quality Gate — Passed. Після #537 Sonar знайшов, що сесію зберігали в `sessionStorage` (S8475). Виправлено в #540: сесія тепер лише в пам'яті сторінки.
+- **SemVer і CHANGELOG:** `1.0.0` → `1.0.1` (рефакторинг) → `1.1.0` (надійність, UI, багатомовність) → `1.2.0` (реєстрація, адміністрування, сповіщення). Нові можливості додано без зміни наявних контрактів API, тому версії MINOR. Версії від `1.0.1` мають теги, усі мають записи в [CHANGELOG](../CHANGELOG.md).
 - **Надійність:** [звіт про надійність](../docs/reliability/reliability-report.md) і [пошук ризиків](../docs/reliability/scavenger-hunt.md), тести в [`tests/reliability/`](../tests/reliability/). Відкритих знахідок не лишилось: останню (№5) закрито в #530. Застосовані механізми:
   - тайм-аути до БД з `503` і `Retry-After`;
   - атомарні транзакції;
@@ -74,26 +83,25 @@
 
 ## 4. Відомі обмеження
 
-Ми свідомо зосередились на основному сценарії бронювання й довели його до стану «протестовано, трасовано, розгорнуто». Решту вимог з [міні-ТЗ](../Project-Description.md) не зроблено або зроблено частково:
+Основні сценарії з [міні-ТЗ](../Project-Description.md) реалізовано і протестовано. Не зроблено або зроблено частково:
 
 | Чого бракує | Вимога | Стан |
 |---|---|---|
-| Реєстрація клієнта (є лише вхід за тестовими акаунтами) | FR-001 | частково |
-| Відправка нагадувань email / push з повторними спробами | FR-014, FR-015, REL-002 | частково: запис `Notification` створюється, але сервісу доставки немає |
 | Створення, редагування й видалення слотів постачальником; скасування бронювання постачальником | міні-ТЗ, функції 4 і 6 | немає: є закриття / відкриття слота й відхилення заявки |
-| Додавання й редагування кімнат з модерацією адміністратора | FR-011 | немає |
-| Адмін-панель: блокування користувачів і ресурсів, редагування довідника | FR-012 | частково: заблокований користувач не входить, але заблокувати його через API не можна |
-| Перегляд і фільтрація журналу дій адміністратором | FR-013 | частково: журнал пишеться, але ендпоінта для перегляду немає |
+| Ручне редагування довідника приміщень адміністратором | FR-012 | частково: блокування користувачів і перегляд усіх бронювань є |
+| Підтвердження пошти під час реєстрації з паролем | FR-001 | немає: перевіряється лише домен `@ukma.edu.ua`, тож можна вказати неіснуючу адресу. Роль постачальника користувач обирає сам |
+| Вхід через Microsoft на розгорнутому сервісі | FR-001 | вимкнено: код і тести є, але потрібна реєстрація застосунку в Entra ID НаУКМА і змінна `ENTRA_CLIENT_ID` на Render |
 
 **Відомі дефекти й ризики:**
+- Листи надсилаються лише тоді, коли задано `RESEND_API_KEY` або SMTP. Без них лист лише записується в лог, а сповіщення у вебінтерфейсі працюють.
+- Сесія живе лише в пам'яті сторінки (#540): після оновлення сторінки треба увійти знову.
 - Зауваження SonarQube Cloud до ланцюга постачання CI (S8541/S8544: встановлення без lock-файлу з хешами) прийнято, план виправлення описано в [sonarcloud-report.md](../docs/refactoring/sonarcloud-report.md).
 - Безкоштовний Render засинає після простою.
 
 **Що зробили б далі:**
-1. Реєстрацію і блокування користувачів.
-2. CRUD слотів і модерацію кімнат.
-3. Перегляд журналу адміністратором.
-4. Сервіс доставки нагадувань.
+1. Увімкнути вхід через Microsoft Entra ID і прибрати реєстрацію з паролем, як у проєкті «Барахолка». Пошту й ПІБ тоді підтверджує університет, а роль постачальника призначає адміністратор.
+2. CRUD слотів постачальником і скасування бронювання постачальником.
+3. Редагування довідника приміщень адміністратором.
 
 У процесі: швидший огляд PR (88 % часу виконання змін — це очікування злиття) і тестовий дублер часу замість прив'язки тестів до дат.
 
@@ -103,9 +111,9 @@
 
 > Кожен перевіряє свій рядок. Ролі — у [статуті, §2](../TeamCharter.md), а нотатки «Використання ШІ» — у [статуті, §9](../TeamCharter.md) і в артефактах кожної лаби.
 
-- **Анастасія Покормяк** — Documentation Lead, Release Manager, Test Strategist. Вебінтерфейс React ([#522](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/522)), час і аудиторія в бронюваннях ([#524](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/524)), демо-слоти ([#523](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/523)), журнал дій ([#236](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/236)), нагадування через TDD ([#276](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/276), [#443](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/443)), перевірка конфігурації на старті ([#471](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/471)). Стратегія і план тестування ([#298](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/298), [#359](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/359)), звіт про надійність ([#472](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/472)), реліз 1.1.0 ([#520](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/520)), UML і ADR-001.
-- **Анастасія Лавришин** — керівниця трекера, Traceability та Integration Lead, аналітик відмов і даних CI/CD. Автентифікація JWT ([#162](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/162), [#237](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/237)) і MCP-сервер ([#187](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/187)); CI: перевірка OpenAPI і GitHub Pages ([#177](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/177)), тести на PostgreSQL з покриттям ([#284](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/284)), поріг покриття для кожного файлу ([#302](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/302)), простежуваність «вимога ↔ тест» ([#351](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/351)); RTM; безпека: CORS ([#220](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/220)), pre-commit і detect-secrets ([#221](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/221)); рефакторинг із характеризаційними тестами ([#430](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/430), [#432](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/432)); надійність ([#437](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/437), [#474](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/474), [#475](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/475), [#476](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/476)); дані DORA і докази ([#488](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/488), [#510](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/510)).
-- **Марія Ромах** — Quality та Testing Lead. Модель даних і загроз ([#105](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/105)), кімнати й слоти на БД ([#163](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/163), [#238](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/238)), лінтери в CI ([#214](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/214)), тест продуктивності PT-001 ([#347](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/347)), тести надійності в CI ([#483](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/483)), `paths-ignore` і `concurrency` ([#513](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/513)), пошук слотів у SQL — остання знахідка надійності ([#530](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/530)), перемикач мови UA / EN ([#529](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/529)).
+- **Анастасія Покормяк** — Documentation Lead, Release Manager, Test Strategist. Вхід через Microsoft Entra ID ([#537](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/537)), повторні спроби нагадувань ([#543](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/543)), сесія в пам'яті замість `sessionStorage` для Sonar ([#540](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/540)), вебінтерфейс React ([#522](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/522)), час і аудиторія в бронюваннях ([#524](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/524)), демо-слоти ([#523](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/523)), журнал дій ([#236](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/236)), нагадування через TDD ([#276](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/276), [#443](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/443)), перевірка конфігурації на старті ([#471](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/471)). Стратегія і план тестування ([#298](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/298), [#359](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/359)), звіт про надійність ([#472](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/472)), релізи 1.1.0 і 1.2.0 ([#520](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/520)), фінальний звіт, UML і ADR-001.
+- **Анастасія Лавришин** — керівниця трекера, Traceability та Integration Lead, аналітик відмов і даних CI/CD. Реєстрація і «Мій акаунт» ([#534](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/534)), автентифікація JWT ([#162](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/162), [#237](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/237)) і MCP-сервер ([#187](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/187)); CI: перевірка OpenAPI і GitHub Pages ([#177](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/177)), тести на PostgreSQL з покриттям ([#284](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/284)), поріг покриття для кожного файлу ([#302](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/302)), простежуваність «вимога ↔ тест» ([#351](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/351)); RTM; безпека: CORS ([#220](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/220)), pre-commit і detect-secrets ([#221](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/221)); рефакторинг із характеризаційними тестами ([#430](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/430), [#432](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/432)); надійність ([#437](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/437), [#474](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/474), [#475](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/475), [#476](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/476)); дані DORA і докази ([#488](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/488), [#510](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/510)).
+- **Марія Ромах** — Quality та Testing Lead. Модель даних і загроз ([#105](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/105)), кімнати й слоти на БД ([#163](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/163), [#238](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/238)), лінтери в CI ([#214](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/214)), тест продуктивності PT-001 ([#347](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/347)), тести надійності в CI ([#483](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/483)), `paths-ignore` і `concurrency` ([#513](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/513)), пошук слотів у SQL — остання знахідка надійності ([#530](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/530)), перемикач мови UA / EN ([#529](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/529)), журнал дій для адміністратора ([#533](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/533)), модерація приміщень ([#535](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/535)), реєстрація лише з `@ukma.edu.ua` ([#536](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/536), [#538](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/538)), блокування користувачів ([#539](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/539)), сповіщення email і у вебінтерфейсі ([#541](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/541)), фонові нагадування ([#542](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/542)).
 - **Іван Балабанов** — Requirements та Backend Lead, супровід CI. Функціональні вимоги ([#51](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/51)), HLD ([#102](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/102)), обробка помилок ([#157](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/157)), правило скасування ([#277](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/277)), звіт SonarQube Cloud ([#378](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/378)), валідація ([#478](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/478)), рефакторинг `update_booking` ([#492](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/492)), аналіз DORA ([#516](https://github.com/ukma-fin-ssdm-2026/reserve-flow/pull/516)).
 
 ---
