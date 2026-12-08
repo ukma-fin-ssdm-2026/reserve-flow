@@ -1,6 +1,7 @@
 """Автентифікація і власний акаунт (ADR-003, L5-12, FR-001, FR-017).
 
-/register і /token — єдині кінцеві точки, доступні без токена (default deny, Лекція 5).
+/register, /token і /microsoft — єдині кінцеві точки, доступні без токена
+(default deny, Лекція 5).
 /me — профіль поточного користувача: перегляд, зміна імені й сповіщень, зміна пароля.
 """
 
@@ -11,12 +12,15 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlmodel import Session, func, select
 
 from config import API_PREFIX
+import entra
 from db import get_session
 from deps import CurrentUser, to_user_out
 from errors import AppError, ErrorCode, ErrorDetail, error_responses
 from models import Role as UserRole
 from models import User
 from schemas.auth import (
+    MicrosoftLoginConfig,
+    MicrosoftLoginRequest,
     PasswordChange,
     ProfileUpdate,
     RegisterRequest,
@@ -31,7 +35,12 @@ from security import (
     verify_password,
 )
 from services.exceptions import EmailAlreadyUsed, InvalidCurrentPassword, WeakPassword
-from services.users import change_password, register_user, update_profile
+from services.users import (
+    change_password,
+    get_or_create_microsoft_user,
+    register_user,
+    update_profile,
+)
 
 router = APIRouter(prefix=f"{API_PREFIX}/auth", tags=["auth"])
 
@@ -140,6 +149,68 @@ def issue_token(
         # Лише після перевірки пароля: інакше 403 видавав би, що такий email існує.
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Обліковий запис заблоковано")
 
+    return _token_for(user)
+
+
+@router.get(
+    "/microsoft/config",
+    response_model=MicrosoftLoginConfig,
+    summary="Параметри входу через Microsoft",
+    description=(
+        "Публічні параметри для фронтенду: чи ввімкнено вхід через Microsoft Entra ID "
+        "університету, ID тенанта і застосунку. Вхід вмикається змінною `ENTRA_CLIENT_ID`."
+    ),
+)
+def microsoft_config() -> MicrosoftLoginConfig:
+    config = entra.get_config()
+    if config is None:
+        return MicrosoftLoginConfig(enabled=False)
+    return MicrosoftLoginConfig(
+        enabled=True, tenant_id=config.tenant_id, client_id=config.client_id
+    )
+
+
+@router.post(
+    "/microsoft",
+    response_model=TokenOut,
+    summary="Увійти через Microsoft (корпоративна пошта НаУКМА)",
+    description=(
+        "Приймає `id_token`, який Microsoft Entra ID повернув після входу, і nonce, "
+        "з яким браузер почав вхід. Сервер перевіряє підпис токена ключами Microsoft, "
+        "застосунок (`aud`), тенант НаУКМА (`iss`, `tid`), строк дії і nonce, а пошта має "
+        "бути `@ukma.edu.ua`. Ім'я береться з токена.\n\n"
+        "Якщо користувача з цією поштою ще немає, створюється клієнт (`Client`) без "
+        "пароля. Роль постачальника призначає адміністратор.\n\n"
+        "Невалідний токен → `401`; пошта не з домену університету або акаунт "
+        "заблоковано → `403`; вхід через Microsoft не налаштовано → `503`."
+    ),
+    responses=error_responses(401, 403, 422, 503),
+)
+def microsoft_login(
+    data: MicrosoftLoginRequest,
+    session: Annotated[Session, Depends(get_session)],
+) -> TokenOut:
+    try:
+        identity = entra.verify_id_token(data.id_token, data.nonce)
+    except entra.MicrosoftLoginDisabled:
+        raise AppError(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            ErrorCode.SERVICE_UNAVAILABLE,
+            "Вхід через Microsoft не налаштовано на цьому сервері",
+        ) from None
+    except entra.InvalidMicrosoftToken:
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED, detail="Не вдалося перевірити вхід через Microsoft"
+        ) from None
+    except entra.EmailDomainNotAllowed:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            detail="Увійти можна лише з корпоративною поштою @ukma.edu.ua",
+        ) from None
+
+    user = get_or_create_microsoft_user(session, email=identity.email, full_name=identity.full_name)
+    if user.is_blocked:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Обліковий запис заблоковано")
     return _token_for(user)
 
 

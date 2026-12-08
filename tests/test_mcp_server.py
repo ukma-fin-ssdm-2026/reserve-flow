@@ -28,6 +28,8 @@ EXPECTED_TOOLS = {
     "register_api_v1_auth_register_post": "register_user",
     "patch_me_api_v1_auth_me_patch": "update_my_profile",
     "post_my_password_api_v1_auth_me_password_post": "change_my_password",
+    "microsoft_config_api_v1_auth_microsoft_config_get": "microsoft_login_config",
+    "microsoft_login_api_v1_auth_microsoft_post": "microsoft_login",
     "search_slots_api_v1_slots_get": "search_slots",
     "patch_slot_api_v1_slots__slot_id__patch": "update_slot_availability",
     "get_room_api_v1_rooms__room_id__get": "get_room",

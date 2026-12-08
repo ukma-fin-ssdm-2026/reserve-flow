@@ -58,6 +58,40 @@ def register_user(
     return user
 
 
+# Користувачі, що входять лише через Microsoft, не мають пароля: такий хеш
+# не перевіряється жодним паролем (security.verify_password -> False).
+NO_PASSWORD_HASH = "!no-login"
+
+
+def get_or_create_microsoft_user(session: Session, *, email: str, full_name: str) -> User:
+    """Повертає користувача з цим email або створює клієнта (вхід через Microsoft).
+
+    Email уже підтвердив Microsoft (entra.verify_id_token), тож існуючий акаунт
+    з тією самою поштою належить цій людині. Роль нового користувача — лише Client:
+    постачальника призначає адміністратор, а не сам користувач.
+    """
+    normalized_email = email.lower()
+    user = session.exec(select(User).where(func.lower(User.email) == normalized_email)).first()
+    if user is not None:
+        return user
+
+    user = User(
+        email=normalized_email,
+        full_name=full_name,
+        password_hash=NO_PASSWORD_HASH,
+        role=Role.CLIENT,
+    )
+    session.add(user)
+    try:
+        session.commit()
+    except IntegrityError:
+        # Два одночасні перші входи: другий бере акаунт, створений першим.
+        session.rollback()
+        return session.exec(select(User).where(func.lower(User.email) == normalized_email)).one()
+    session.refresh(user)
+    return user
+
+
 def _check_strength(password: str) -> None:
     problems = validate_password_strength(password)
     if problems:
