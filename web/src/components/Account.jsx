@@ -4,7 +4,7 @@ import { getMessages, translateErrorWithDetails } from "../i18n.js";
 import { passwordProblems } from "../password.js";
 
 /** Сторінка «Мій акаунт» (FR-017): ім'я, нагадування (FR-014), зміна пароля. */
-export default function Account({ session, lang = "uk", onUserUpdate }) {
+export default function Account({ session, lang = "uk", onUserUpdate, onSessionRefresh }) {
   const t = getMessages(lang);
   const a = t.account;
   const token = session.access_token;
@@ -76,7 +76,9 @@ export default function Account({ session, lang = "uk", onUserUpdate }) {
     }
     setSavingPassword(true);
     try {
-      await api.changePassword(token, currentPassword, newPassword);
+      // Старі токени після зміни пароля не діють — переходимо на новий з відповіді
+      const tokenOut = await api.changePassword(token, currentPassword, newPassword);
+      onSessionRefresh?.(tokenOut);
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");

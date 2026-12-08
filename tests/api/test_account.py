@@ -8,7 +8,9 @@ from sqlmodel import Session
 
 from conftest import TEST_USERS, auth
 from models import Role, User
-from security import verify_password
+import jwt
+
+from security import decode_access_token, password_fingerprint, verify_password
 
 pytestmark = pytest.mark.req("FR-017", "US-009", "SEC-001")
 
@@ -124,7 +126,7 @@ def test_change_password_then_login_with_new_one(client, db_engine):
         headers=auth("client"),
     )
 
-    assert r.status_code == 204
+    assert r.status_code == 200
     assert verify_password(NEW_PASSWORD, _user(db_engine, "client").password_hash)
     old = client.post(TOKEN_URL, json={"email": "client@ukma.edu.ua", "password": _seed_password()})
     new = client.post(TOKEN_URL, json={"email": "client@ukma.edu.ua", "password": NEW_PASSWORD})
@@ -189,3 +191,83 @@ def test_change_password_affects_only_own_account(client, db_engine):
     )
 
     assert _user(db_engine, "provider").password_hash == provider_hash
+
+
+# --- Анулювання токенів після зміни пароля -------------------------------------------
+
+
+def _login(client, password: str) -> str:
+    r = client.post(TOKEN_URL, json={"email": "client@ukma.edu.ua", "password": password})
+    assert r.status_code == 200
+    return r.json()["access_token"]
+
+
+def _bearer(token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}"}
+
+
+def test_login_token_carries_password_fingerprint_not_hash(client, db_engine):
+    token = _login(client, _seed_password())
+
+    claims = decode_access_token(token)
+    password_hash = _user(db_engine, "client").password_hash
+    assert claims["pwd"] == password_fingerprint(password_hash)
+    # Payload JWT читається без ключа: bcrypt-хешу в ньому бути не повинно
+    raw = jwt.decode(token, options={"verify_signature": False})
+    assert password_hash not in str(raw)
+
+
+def test_password_change_revokes_all_old_tokens_and_returns_new_one(client):
+    laptop = _login(client, _seed_password())
+    phone = _login(client, _seed_password())
+
+    r = client.post(
+        PASSWORD_URL,
+        json={"current_password": _seed_password(), "new_password": NEW_PASSWORD},
+        headers=_bearer(laptop),
+    )
+
+    assert r.status_code == 200
+    new_token = r.json()["access_token"]
+    assert r.json()["user"]["email"] == "client@ukma.edu.ua"
+    # Старі токени не діють на жодному «пристрої», зокрема той, яким змінювали пароль
+    for old in (laptop, phone):
+        denied = client.get(ME_URL, headers=_bearer(old))
+        assert denied.status_code == 401
+        assert "Пароль змінено" in denied.json()["error"]["message"]
+    assert client.get(ME_URL, headers=_bearer(new_token)).status_code == 200
+
+
+def test_failed_password_change_keeps_tokens_valid(client):
+    token = _login(client, _seed_password())
+
+    client.post(
+        PASSWORD_URL,
+        json={"current_password": "not-my-pass1", "new_password": NEW_PASSWORD},
+        headers=_bearer(token),
+    )
+
+    assert client.get(ME_URL, headers=_bearer(token)).status_code == 200
+
+
+def test_profile_update_does_not_revoke_token(client):
+    token = _login(client, _seed_password())
+
+    client.patch(ME_URL, json={"full_name": "Інше Ім'я"}, headers=_bearer(token))
+
+    assert client.get(ME_URL, headers=_bearer(token)).status_code == 200
+
+
+def test_tampered_fingerprint_is_rejected(client):
+    claims = decode_access_token(_login(client, _seed_password()))
+    claims["pwd"] = "0" * 32
+    forged = jwt.encode(claims, os.environ["JWT_SECRET"], algorithm="HS256")
+
+    assert client.get(ME_URL, headers=_bearer(forged)).status_code == 401
+
+
+def test_server_minted_token_without_fingerprint_still_works(client):
+    """Токени MCP-сервера й тестів (conftest.auth) не мають pwd і лишаються дійсними."""
+    assert "pwd" not in decode_access_token(auth("client")["Authorization"][7:])
+
+    assert client.get(ME_URL, headers=auth("client")).status_code == 200

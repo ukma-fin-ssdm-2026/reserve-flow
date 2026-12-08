@@ -6,6 +6,7 @@
     _: Annotated[UserOut, Depends(require_role(Role.PROVIDER))]
 """
 
+import hmac
 from collections.abc import Callable
 from typing import Annotated
 from uuid import UUID
@@ -17,7 +18,7 @@ from sqlmodel import Session
 from db import get_session
 from models import User
 from schemas.auth import Role, UserOut
-from security import InvalidToken, decode_access_token
+from security import InvalidToken, decode_access_token, password_fingerprint
 
 # auto_error=False: відсутній заголовок обробляємо самі, щоб віддати 401 у форматі ErrorResponse.
 # Саме HTTPBearer додає кнопку Authorize у Swagger UI.
@@ -54,8 +55,9 @@ def get_current_user(
     """Повертає користувача за JWT або 401 UNAUTHORIZED.
 
     Підпис і строк дії перевіряє PyJWT. Додатково (контрзахід з ADR-003) користувача
-    читаємо з БД за id: заблокований, видалений або зі зміненою роллю користувач
-    втрачає доступ одразу, а не після закінчення строку дії токена.
+    читаємо з БД за id: заблокований, видалений, зі зміненою роллю або зі зміненим
+    паролем (claim pwd, FR-017) користувач втрачає доступ одразу, а не після
+    закінчення строку дії токена.
     """
     if credentials is None or not credentials.credentials:
         raise _unauthorized(
@@ -71,6 +73,12 @@ def get_current_user(
     user = session.get(User, user_id)
     if user is None or user.is_blocked or user.role.value != claims["role"]:
         raise _unauthorized("Недійсний або застарілий токен")
+    # Пароль змінено після видачі токена (FR-017): токен більше не діє на жодному пристрої.
+    # compare_digest — порівняння за сталий час.
+    if "pwd" in claims and not hmac.compare_digest(
+        str(claims["pwd"]), password_fingerprint(user.password_hash)
+    ):
+        raise _unauthorized("Пароль змінено — увійдіть знову")
     return to_user_out(user)
 
 

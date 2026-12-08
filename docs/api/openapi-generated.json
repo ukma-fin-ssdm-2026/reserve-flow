@@ -292,7 +292,7 @@
           "auth"
         ],
         "summary": "Змінити пароль",
-        "description": "Змінює пароль поточного користувача після перевірки поточного пароля.\n\nНевірний поточний пароль → `400 INVALID_CURRENT_PASSWORD`; новий пароль не відповідає правилам → `422 VALIDATION_ERROR`.\n\nУже видані токени діють до кінця строку (`ACCESS_TOKEN_EXPIRE_MINUTES`).",
+        "description": "Змінює пароль поточного користувача після перевірки поточного пароля.\n\nУсі раніше видані токени цього користувача (на всіх пристроях) одразу перестають діяти — `401`. У відповіді — новий токен для поточної сесії.\n\nНевірний поточний пароль → `400 INVALID_CURRENT_PASSWORD`; новий пароль не відповідає правилам → `422 VALIDATION_ERROR`.",
         "operationId": "post_my_password_api_v1_auth_me_password_post",
         "requestBody": {
           "content": {
@@ -305,8 +305,15 @@
           "required": true
         },
         "responses": {
-          "204": {
-            "description": "Successful Response"
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenOut"
+                }
+              }
+            }
           },
           "400": {
             "description": "Некоректний запит",
