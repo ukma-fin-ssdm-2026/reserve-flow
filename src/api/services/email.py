@@ -12,7 +12,6 @@
 
 import logging
 import os
-import re
 import smtplib
 from email.message import EmailMessage
 from uuid import UUID
@@ -28,15 +27,19 @@ EMAIL_TIMEOUT_S = 5.0
 RESEND_API_URL = "https://api.resend.com/emails"
 DEFAULT_EMAIL_FROM = "Reserve Flow <onboarding@resend.dev>"
 
-# Проста перевірка синтаксису email і захист від CR/LF header injection
-_SIMPLE_EMAIL_RE = re.compile(r"^[^@\s\r\n]+@[^@\s\r\n]+\.[^@\s\r\n]+$")
-
 
 def is_valid_email_address(address: str | None) -> bool:
     """Перевіряє, що рядок є синтаксично коректним email без переносів рядків."""
     if not address or not isinstance(address, str):
         return False
-    return bool(_SIMPLE_EMAIL_RE.fullmatch(address.strip()))
+    cleaned = address.strip()
+    if not cleaned or len(cleaned) > 254 or any(ch.isspace() for ch in cleaned):
+        return False
+    local, sep, domain = cleaned.partition("@")
+    if not sep or not local or not domain or "@" in domain:
+        return False
+    labels = domain.split(".")
+    return len(labels) >= 2 and all(labels)
 
 
 def _send_via_resend(api_key: str, sender: str, to_email: str, subject: str, body: str) -> None:
@@ -70,20 +73,19 @@ def _send_via_smtp(host: str, sender: str, to_email: str, subject: str, body: st
         client.send_message(message)
 
 
-def _deliver_email(to_email: str, subject: str, body: str) -> bool:
+def _deliver_email(to_email: str, subject: str, body: str) -> None:
     sender = os.getenv("EMAIL_FROM", DEFAULT_EMAIL_FROM).strip() or DEFAULT_EMAIL_FROM
     resend_key = os.getenv("RESEND_API_KEY", "").strip()
     smtp_host = os.getenv("SMTP_HOST", "").strip()
 
     if resend_key:
         _send_via_resend(resend_key, sender, to_email, subject, body)
-        return True
+        return
     if smtp_host:
         _send_via_smtp(smtp_host, sender, to_email, subject, body)
-        return True
+        return
 
     logger.info("Email skipped (no RESEND_API_KEY/SMTP_HOST configured): to=%s", to_email)
-    return True
 
 
 def _record_delivery_failure(session: Session, entity_id: UUID, detail: str) -> None:
@@ -122,7 +124,8 @@ def notify_user_by_email(
         return False
 
     try:
-        return _deliver_email(to_email.strip(), subject, body)
+        _deliver_email(to_email.strip(), subject, body)
+        return True
     except (httpx.HTTPError, smtplib.SMTPException, OSError, ValueError) as exc:
         detail = f"Email delivery failed ({type(exc).__name__})"
         logger.warning("%s for entity %s", detail, entity_id)
