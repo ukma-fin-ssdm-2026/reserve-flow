@@ -26,3 +26,19 @@ class WeakPassword(Exception):
 
 class InvalidCurrentPassword(Exception):
     """Під час зміни пароля введено невірний поточний пароль (-> 400 INVALID_CURRENT_PASSWORD)."""
+
+
+class RoomNotFound(Exception):
+    """Приміщення з таким id не існує (-> 404 NOT_FOUND)."""
+
+
+class NotRoomOwner(Exception):
+    """Приміщення належить іншому постачальнику (-> 403 FORBIDDEN)."""
+
+
+class RoomAlreadyExists(Exception):
+    """У цьому корпусі вже зареєстровано приміщення з таким номером (-> 409 ROOM_ALREADY_EXISTS)."""
+
+
+class InvalidRoomModerationTransition(Exception):
+    """Приміщення не перебуває у стані очікування модерації (-> 409 INVALID_STATUS_TRANSITION)."""
