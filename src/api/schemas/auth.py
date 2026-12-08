@@ -38,6 +38,7 @@ _PASSWORD_RULES_TEXT = (
     "щонайменше 8 символів, хоча б одна літера й одна цифра, "
     "не більше 72 байтів у UTF-8 (обмеження bcrypt)"
 )
+PROVIDER_EMAIL_DOMAIN = "@ukma.edu.ua"
 
 
 class RegisterRequest(BaseModel):
@@ -45,7 +46,10 @@ class RegisterRequest(BaseModel):
 
     email: EmailStr = Field(
         ...,
-        description="Email; має бути унікальним (без урахування регістру)",
+        description=(
+            "Email; має бути унікальним (без урахування регістру). "
+            "Для ролі `Provider` дозволена лише корпоративна пошта `@ukma.edu.ua`"
+        ),
         examples=["student@ukma.edu.ua"],
     )
     full_name: FullName = Field(
@@ -64,6 +68,14 @@ class RegisterRequest(BaseModel):
         description="Роль нового користувача: `Client` (за замовчуванням) або `Provider`",
         examples=["Client"],
     )
+
+    @model_validator(mode="after")
+    def _check_provider_email_domain(self) -> "RegisterRequest":
+        if self.role == Role.PROVIDER and not self.email.lower().endswith(PROVIDER_EMAIL_DOMAIN):
+            raise ValueError(
+                "Реєстрація постачальника дозволена лише з корпоративною поштою @ukma.edu.ua"
+            )
+        return self
 
 
 class UserOut(BaseModel):
