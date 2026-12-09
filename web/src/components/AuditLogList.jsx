@@ -135,8 +135,8 @@ export default function AuditLogList({ session, lang = "uk" }) {
             const actorText = formatActor(entry, t.audit.systemActor);
             return (
               <li key={entry.id}>
-                <div>
-                  <div className="when">
+                <div className="item">
+                  <div className="item-head">
                     <strong className="time">{formatDateTime(entry.timestamp, lang)}</strong>
                     <span className={badgeClassForAction(entry.action)}>
                       {t.audit.actionNames[entry.action] || entry.action}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { BUILDINGS, getMessages, translateBuilding, translateErrorWithDetails } from "../i18n.js";
+import RefreshButton from "./RefreshButton.jsx";
 
 const EMPTY_ROOM_FORM = {
   name_ua: "",
@@ -273,13 +274,15 @@ function RoomRow({
 
   return (
     <li>
-      <div>
-        <div className="when">
+      <div className="item">
+        <div className="item-head">
           <strong className="purpose">{displayName}</strong>
-          <span className={badgeClass}>{statusText}</span>
-          {room.provider_blocked && (
-            <span className="badge badge-rejected">{t.rooms.frozenBadge}</span>
-          )}
+          <span className="tags">
+            <span className={badgeClass}>{statusText}</span>
+            {room.provider_blocked && (
+              <span className="badge badge-rejected">{t.rooms.frozenBadge}</span>
+            )}
+          </span>
         </div>
         <div className="muted">{formatRoomSubtitle(room, lang, t)}</div>
         {extraLine && <div className="muted">{extraLine}</div>}
@@ -454,14 +457,18 @@ export default function RoomManager({ session, lang = "uk" }) {
               ))}
             </select>
           </label>
-          <button className="secondary" onClick={() => void loadRooms(0)} disabled={loading}>
-            {t.rooms.refresh}
-          </button>
-          {isProvider && !formState && (
-            <button onClick={() => setFormState({ mode: "add", room: null })}>
-              {t.rooms.addButton}
-            </button>
-          )}
+          <div className="toolbar-end">
+            <RefreshButton
+              label={t.rooms.refresh}
+              onClick={() => void loadRooms(0)}
+              disabled={loading}
+            />
+            {isProvider && !formState && (
+              <button onClick={() => setFormState({ mode: "add", room: null })}>
+                {t.rooms.addButton}
+              </button>
+            )}
+          </div>
         </div>
 
         {error && (

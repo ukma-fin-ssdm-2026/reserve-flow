@@ -189,7 +189,9 @@ const DICT = {
     loadMore: ["Показати ще", "Load more"],
   },
   notifications: {
-    unreadOnly: ["Лише непрочитані", "Unread only"],
+    filterLabel: ["Показати сповіщення", "Show notifications"],
+    filterAll: ["Усі", "All"],
+    filterUnread: ["Непрочитані", "Unread"],
     refresh: ["Оновити", "Refresh"],
     markRead: ["Позначити прочитаним", "Mark as read"],
     unreadBadge: ["Нове", "New"],
