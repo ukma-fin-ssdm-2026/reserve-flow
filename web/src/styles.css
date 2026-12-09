@@ -61,6 +61,8 @@
   --error: #b42318;
   --ok: #067647;
   --warn: #b54708;
+  --info: #2563eb;
+  --neutral-dot: #8b8b93;
   --accent-soft: #eeeff1;
   --secondary-bg: #e4e5e8;
   --secondary-hover: #d8d9dd;
@@ -92,6 +94,8 @@
     --error: #ff7b72;
     --ok: #4ade80;
     --warn: #fbbf24;
+    --info: #60a5fa;
+    --neutral-dot: #8b8b93;
     --accent-soft: #26272d;
     --secondary-bg: #2a2b31;
     --secondary-hover: #34353c;
@@ -407,7 +411,74 @@ button:disabled {
   flex-wrap: wrap;
   gap: 14px;
   align-items: end;
-  margin-bottom: 8px;
+  margin-bottom: 14px;
+}
+
+/* Службові дії (як «Оновити») — праворуч у тулбарі; іконка 38 px по центру поля висотою 44 */
+.toolbar > .icon-btn {
+  margin-left: auto;
+  margin-bottom: 3px;
+}
+
+.toolbar-end {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-left: auto;
+}
+
+/* Тулбар із вкладками-фільтрами: вкладки ліворуч, іконка праворуч, по центру */
+.toolbar.toolbar-tabs {
+  align-items: center;
+}
+
+.toolbar.toolbar-tabs > .icon-btn {
+  margin-bottom: 0;
+}
+
+/* Кнопка-іконка: сіре коло 38 px, іконка 18 px */
+button.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+}
+
+button.icon-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* Підкреслені вкладки-фільтри («Усі | Непрочитані») */
+.filter-tabs {
+  display: flex;
+  gap: 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.filter-tab {
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  margin-bottom: -1px;
+  padding: 8px 2px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.filter-tab:hover:not(:disabled) {
+  filter: none;
+  color: var(--text);
+}
+
+.filter-tab.active,
+.filter-tab.active:hover:not(:disabled) {
+  color: var(--text);
+  border-bottom-color: var(--accent);
 }
 
 .list {
@@ -419,7 +490,7 @@ button:disabled {
 .list li {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 24px;
   justify-content: space-between;
   align-items: center;
   padding: 16px 8px;
@@ -428,6 +499,30 @@ button:disabled {
 
 .list li:last-child {
   border-bottom: none;
+}
+
+/* Вміст картки списку: рядки через 6 px, займає вільне місце, щоб текст переносився */
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+/* Рядок «текст + тег»: від тексту до тега 19 px */
+.item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 19px;
+}
+
+/* Кілька тегів поруч — через 10 px */
+.tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 .actions,
@@ -472,27 +567,41 @@ form.confirm-close {
   max-width: 460px;
 }
 
-/* Бейджі: м'які заливки-«чипи» */
+/* Теги статусів: сіра плашка з кутами 6 px, текст завжди темний, колір лише в крапці */
 .badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   white-space: nowrap;
   font-size: 12px;
   font-weight: 500;
-  border-radius: 999px;
-  padding: 3px 10px;
+  line-height: 17px;
+  border-radius: 6px;
+  padding: 3px 8px;
   border: none;
-  background: var(--secondary-bg);
+  background: var(--surface);
   color: var(--text);
 }
 
-.badge-confirmed {
-  color: var(--ok);
-  background: color-mix(in srgb, var(--ok) 12%, transparent);
+.badge::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--badge-dot, var(--neutral-dot));
 }
 
-.badge-rejected,
-.badge-cancelled {
-  color: var(--error);
-  background: color-mix(in srgb, var(--error) 12%, transparent);
+.badge-confirmed {
+  --badge-dot: var(--ok);
+}
+
+.badge-rejected {
+  --badge-dot: var(--error);
+}
+
+.badge-info {
+  --badge-dot: var(--info);
 }
 
 .brand {
@@ -581,8 +690,7 @@ code {
 }
 
 .badge-pending {
-  color: var(--warn);
-  background: color-mix(in srgb, var(--warn) 12%, transparent);
+  --badge-dot: var(--warn);
 }
 
 .when {
@@ -590,7 +698,45 @@ code {
   flex-wrap: wrap;
   gap: 4px 12px;
   align-items: baseline;
-  margin-bottom: 4px;
+}
+
+/* Сповіщення: синя крапка 8 px перед датою позначає непрочитане (замість тега «Нове») */
+.notification-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.notification-head .badge {
+  margin-left: 7px; /* разом із 12 px — 19 px від дати до тега */
+}
+
+.unread-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--info);
+}
+
+.unread-dot.read {
+  background: transparent;
+}
+
+.list li.notification {
+  align-items: flex-start;
+}
+
+.message {
+  max-width: 680px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.message.read {
+  font-weight: 500;
+  color: var(--muted);
 }
 
 .purpose {

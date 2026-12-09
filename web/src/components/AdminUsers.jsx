@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { getMessages, translateErrorWithDetails } from "../i18n.js";
+import RefreshButton from "./RefreshButton.jsx";
 
 function UserBlockControls({ user, confirming, setConfirming, onToggleBlock, t }) {
   if (user.role === "Admin") {
@@ -66,11 +67,13 @@ function UserRow({ user, confirming, setConfirming, onToggleBlock, onChangeRole,
 
   return (
     <li>
-      <div>
-        <div className="when">
+      <div className="item">
+        <div className="item-head">
           <strong className="purpose">{user.full_name}</strong>
-          <span className="badge">{roleLabel}</span>
-          <span className={statusBadgeClass}>{statusLabel}</span>
+          <span className="tags">
+            <span className="badge">{roleLabel}</span>
+            <span className={statusBadgeClass}>{statusLabel}</span>
+          </span>
         </div>
         <div className="muted">
           {user.email} · <code>{user.id}</code>
@@ -192,9 +195,11 @@ export default function AdminUsers({ session, lang = "uk" }) {
             <option value="blocked">{t.users.blockedOnly}</option>
           </select>
         </label>
-        <button className="secondary" onClick={() => void loadUsers(0)} disabled={loading}>
-          {t.rooms.refresh}
-        </button>
+        <RefreshButton
+          label={t.rooms.refresh}
+          onClick={() => void loadUsers(0)}
+          disabled={loading}
+        />
       </div>
 
       {error && (

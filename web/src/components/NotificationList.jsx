@@ -2,11 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { formatDateTime } from "../format.js";
 import { getMessages, translateErrorWithDetails } from "../i18n.js";
+import RefreshButton from "./RefreshButton.jsx";
 
 const EVENT_BADGE_CLASSES = {
   BookingConfirmed: "badge badge-confirmed",
   BookingRejected: "badge badge-rejected",
-  BookingReminder: "badge badge-pending",
+  BookingReminder: "badge badge-info",
   BookingCancelledSlotClosed: "badge badge-cancelled",
 };
 
@@ -16,14 +17,23 @@ function NotificationRow({ item, lang, t, onMarkRead }) {
   const message = lang === "en" ? item.message_en : item.message_ua;
 
   return (
-    <li>
-      <div>
-        <div className="when">
+    <li className="notification">
+      <div className="item">
+        <div className="notification-head">
+          {item.is_read ? (
+            <span className="unread-dot read" aria-hidden="true" />
+          ) : (
+            <span
+              className="unread-dot"
+              role="img"
+              aria-label={t.notifications.unreadBadge}
+              title={t.notifications.unreadBadge}
+            />
+          )}
           <strong className="time">{formatDateTime(item.created_at, lang)}</strong>
           <span className={badgeClass}>{eventLabel}</span>
-          {!item.is_read && <span className="badge badge-pending">{t.notifications.unreadBadge}</span>}
         </div>
-        <div className="purpose">{message}</div>
+        <div className={item.is_read ? "message read" : "message"}>{message}</div>
       </div>
       <div className="actions">
         {!item.is_read && (
@@ -95,18 +105,29 @@ export default function NotificationList({ session, lang = "uk", onUnreadChange 
 
   return (
     <section className="card">
-      <div className="toolbar">
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={unreadOnly}
-            onChange={(e) => setUnreadOnly(e.target.checked)}
-          />
-          {t.notifications.unreadOnly}
-        </label>
-        <button className="secondary" onClick={() => void loadNotifications(0)} disabled={loading}>
-          {t.notifications.refresh}
-        </button>
+      <div className="toolbar toolbar-tabs">
+        <div className="filter-tabs" role="tablist" aria-label={t.notifications.filterLabel}>
+          {[
+            [false, t.notifications.filterAll],
+            [true, t.notifications.filterUnread],
+          ].map(([value, label]) => (
+            <button
+              key={label}
+              type="button"
+              role="tab"
+              aria-selected={unreadOnly === value}
+              className={unreadOnly === value ? "filter-tab active" : "filter-tab"}
+              onClick={() => setUnreadOnly(value)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <RefreshButton
+          label={t.notifications.refresh}
+          onClick={() => void loadNotifications(0)}
+          disabled={loading}
+        />
       </div>
 
       {error && (

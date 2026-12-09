@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { allowedActions, formatDateTime, formatSlot } from "../format.js";
 import { getMessages, translateBuilding, translateError, translateRoomName } from "../i18n.js";
+import RefreshButton from "./RefreshButton.jsx";
 
 /** Постачальник може закрити слот активного бронювання, поки слот не почався (FR-009). */
 function canCloseSlot(role, booking) {
@@ -96,9 +97,11 @@ export default function BookingList({ session, lang = "uk" }) {
             ))}
           </select>
         </label>
-        <button className="secondary" onClick={() => void load(0)} disabled={loading}>
-          {t.bookings.refresh}
-        </button>
+        <RefreshButton
+          label={t.bookings.refresh}
+          onClick={() => void load(0)}
+          disabled={loading}
+        />
       </div>
 
       {error && (
@@ -113,7 +116,7 @@ export default function BookingList({ session, lang = "uk" }) {
         <ul className="list">
           {page.items.map((booking) => (
             <li key={booking.id}>
-              <div>
+              <div className="item">
                 {booking.slot && (
                   <div className="when">
                     <strong className="time">{formatSlot(booking.slot, lang)}</strong>
@@ -124,10 +127,12 @@ export default function BookingList({ session, lang = "uk" }) {
                     </span>
                   </div>
                 )}
-                <span className="purpose">{booking.purpose}</span>{" "}
-                <span className={`badge badge-${booking.status.toLowerCase()}`}>
-                  {t.statuses[booking.status]}
-                </span>
+                <div className="item-head">
+                  <span className="purpose">{booking.purpose}</span>
+                  <span className={`badge badge-${booking.status.toLowerCase()}`}>
+                    {t.statuses[booking.status]}
+                  </span>
+                </div>
                 <div className="muted">
                   {t.bookings.createdAt(formatDateTime(booking.created_at, lang))}
                   {booking.reason ? t.bookings.reasonPrefix(booking.reason) : ""}
