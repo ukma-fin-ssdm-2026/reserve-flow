@@ -44,6 +44,7 @@ from services.cancellation import can_cancel
 from services.email import notify_user_by_email
 from services.exceptions import SlotNotFound, SlotUnavailable
 from services.notifications import build_booking_decision_notification
+from services.rooms import lock_slot
 
 logger = logging.getLogger("reserve_flow.api")
 
@@ -308,8 +309,11 @@ def _slot_to_release_on_cancellation(
     if target_status != BookingStatus.CANCELLED:
         return None
 
-    slot = session.get(TimeSlot, booking.slot_id)
-    if slot is None:
+    # Блокуємо слот до зміни бронювання: той самий порядок (слот -> бронювання), що й у
+    # створенні бронювання та закритті слота (FR-009), тож паралельні запити не дають deadlock.
+    try:
+        slot = lock_slot(session, booking.slot_id)
+    except SlotNotFound:
         raise AppError(
             status.HTTP_404_NOT_FOUND,
             ErrorCode.NOT_FOUND,

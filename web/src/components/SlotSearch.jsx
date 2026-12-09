@@ -53,7 +53,9 @@ export default function SlotSearch({ session, lang = "uk" }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
-  const [active, setActive] = useState(null); // { slotId, text }
+  // { slotId, text, needsConfirm } — needsConfirm: сервер відповів 409, бо на слоті вже є
+  // бронювання, і постачальник має окремо підтвердити його скасування (FR-009)
+  const [active, setActive] = useState(null);
   const roomCache = useRef({});
   const t = getMessages(lang);
 
@@ -110,8 +112,8 @@ export default function SlotSearch({ session, lang = "uk" }) {
         await api.createBooking(token, slot.id, active.text);
         setNotice(t.slots.bookingCreated);
       } else {
-        await api.updateSlot(token, slot.id, false, active.text);
-        setNotice(t.slots.slotClosed);
+        await api.updateSlot(token, slot.id, false, active.text, Boolean(active.needsConfirm));
+        setNotice(active.needsConfirm ? t.slots.slotClosedBookingCancelled : t.slots.slotClosed);
       }
       setActive(null);
       setPage((current) => ({
@@ -119,6 +121,10 @@ export default function SlotSearch({ session, lang = "uk" }) {
         items: current.items.filter((s) => s.id !== slot.id),
       }));
     } catch (err) {
+      if (err?.code === "ACTIVE_BOOKING_NEEDS_CONFIRMATION" && user.role === "Provider") {
+        setActive({ ...active, needsConfirm: true });
+        return;
+      }
       setError(translateError(err, lang));
     }
   }
@@ -230,18 +236,25 @@ export default function SlotSearch({ session, lang = "uk" }) {
                                 void confirmAction(slot);
                               }}
                             >
+                              {active.needsConfirm && (
+                                <p className="warning" role="alert">
+                                  {t.slots.closeWithBookingWarning}
+                                </p>
+                              )}
                               <input
                                 aria-label={inputLabel}
                                 placeholder={inputLabel}
                                 value={active.text}
                                 onChange={(e) =>
-                                  setActive({ slotId: slot.id, text: e.target.value })
+                                  setActive({ ...active, slotId: slot.id, text: e.target.value })
                                 }
                                 required
                                 minLength={user.role === "Client" ? 3 : 1}
                                 maxLength={200}
                               />
-                              <button type="submit">{t.slots.confirmOk}</button>
+                              <button type="submit">
+                                {active.needsConfirm ? t.slots.closeAndCancel : t.slots.confirmOk}
+                              </button>
                               <button
                                 type="button"
                                 className="secondary"

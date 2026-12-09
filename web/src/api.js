@@ -85,13 +85,19 @@ export const api = {
       method: "PATCH",
       body: reason ? { status, reason } : { status },
     }),
-  updateSlot: (token, slotId, isAvailable, closureReason) =>
+  // confirmCancelBookings — додаткове підтвердження (FR-009): закрити слот з активним
+  // бронюванням і скасувати його; без нього такий запит повертає 409.
+  updateSlot: (token, slotId, isAvailable, closureReason, confirmCancelBookings = false) =>
     request(`/slots/${slotId}`, {
       token,
       method: "PATCH",
       body: isAvailable
         ? { is_available: true }
-        : { is_available: false, closure_reason: closureReason },
+        : {
+            is_available: false,
+            closure_reason: closureReason,
+            ...(confirmCancelBookings ? { confirm_cancel_bookings: true } : {}),
+          },
     }),
   listAuditLogs: (token, query) => request("/admin/audit-logs", { token, query }),
   listAdminUsers: (token, query) => request("/admin/users", { token, query }),

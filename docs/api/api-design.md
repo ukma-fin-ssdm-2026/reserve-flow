@@ -49,6 +49,7 @@
   * `start_time`, `end_time` (datetime, ISO 8601 з часовою зоною, напр. `2026-10-15T14:00:00+03:00`): початок і кінець слота
   * `is_available` (boolean): чи доступний слот для нових бронювань
   * `closure_reason` (string, необов'язковий): причина закриття; обов'язкова, коли постачальник закриває слот
+* **Закриття слота з активним бронюванням (FR-009), `PATCH /slots/{slot_id}`:** без поля `confirm_cancel_bookings` запит повертає `409 ACTIVE_BOOKING_NEEDS_CONFIRMATION` (у `details` — скільки бронювань буде скасовано) і нічого не змінює. Повторний запит з `confirm_cancel_bookings: true` закриває слот і скасовує бронювання (`Cancelled`, причина — `closure_reason`); клієнт отримує сповіщення `BookingCancelledSlotClosed` і email
 * **Фільтри пошуку `GET /slots`:** `room_id`, `date`, `start`, `end`, `capacity`, `has_projector`, `is_shelter`, `building`, а також `limit` / `offset`
 * **Зв'язки:**
   * належить до приміщення (room)

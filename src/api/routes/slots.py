@@ -25,12 +25,16 @@ from models import (
     ModerationStatus,
     Room,
     TimeSlot,
+    User,
 )
 from schemas.auth import Role, UserOut
 from schemas.common import Page, PaginationParams, page_of, pagination_params
 from schemas.rooms import BuildingEnum
 from schemas.slots import SlotOut, SlotPatchIn
-from services.rooms import provider_not_blocked
+from services.bookings import cancel_bookings_for_closed_slot, find_active_bookings_on_slot
+from services.email import notify_user_by_email
+from services.exceptions import SlotNotFound
+from services.rooms import lock_slot, provider_not_blocked
 
 # Усі кінцеві точки потребують токена (D-06, default deny): без нього -> 401.
 router = APIRouter(
@@ -206,8 +210,14 @@ def search_slots(
     summary="Змінити статус слота",
     description=(
         "Дозволяє постачальнику закрити або відкрити слот (FR-008, FR-009). "
-        "Під час закриття `closure_reason` обов'язковий, інакше `422`. "
-        "Повертає `409`, якщо на слоті є активне бронювання."
+        "Під час закриття `closure_reason` обов'язковий, інакше `422`.\n\n"
+        "**Слот з активним бронюванням (FR-009)** закривається у два кроки:\n"
+        "1. Запит без підтвердження повертає `409 ACTIVE_BOOKING_NEEDS_CONFIRMATION`; "
+        "у `details` — скільки бронювань буде скасовано.\n"
+        "2. Повторний запит з `confirm_cancel_bookings: true` закриває слот і скасовує "
+        "бронювання (`Cancelled`, причина — `closure_reason`). Клієнт отримує сповіщення "
+        "у вебінтерфейсі й email, у журналі дій з'являються `BookingCancelled` і "
+        "`SlotStatusChanged`."
     ),
     responses=error_responses(401, 403, 404, 409, 422, 500),
 )
@@ -224,9 +234,11 @@ def patch_slot(
     except ValueError:
         raise AppError(status.HTTP_404_NOT_FOUND, ErrorCode.NOT_FOUND, "Слот не знайдено")
 
-    # 1. Пошук слота в БД (404)
-    slot = session.get(TimeSlot, slot_uuid)
-    if not slot:
+    # 1. Пошук слота в БД (404) з блокуванням рядка: паралельне бронювання цього слота
+    # чекає на завершення транзакції й бачить його вже закритим.
+    try:
+        slot = lock_slot(session, slot_uuid)
+    except SlotNotFound:
         raise AppError(status.HTTP_404_NOT_FOUND, ErrorCode.NOT_FOUND, "Слот не знайдено")
 
     # 2. Перевірка приналежності кімнати поточному постачальнику (403)
@@ -238,22 +250,28 @@ def patch_slot(
             "Немає прав для редагування слотів чужої кімнати",
         )
 
-    # 3. Перевірка активних бронювань у БД (409)
+    # 3. Активні бронювання (FR-009): без підтвердження -> 409, з підтвердженням -> скасування
+    notifications = []
     if not payload.is_available:
-        active_booking = session.exec(
-            select(Booking).where(
-                Booking.slot_id == slot.id,
-                Booking.status.in_([BookingStatus.PENDING, BookingStatus.CONFIRMED]),
-            )
-        ).first()
-        if active_booking:
+        active_bookings = find_active_bookings_on_slot(session, slot.id)
+        if active_bookings and not payload.confirm_cancel_bookings:
             raise AppError(
                 status.HTTP_409_CONFLICT,
                 ErrorCode.ACTIVE_BOOKING_NEEDS_CONFIRMATION,
-                "Слот має активне бронювання. Потрібне окреме підтвердження для скасування.",
+                "Слот має активне бронювання. Щоб закрити слот і скасувати бронювання, "
+                "повторіть запит з confirm_cancel_bookings: true.",
+                [
+                    ErrorDetail(
+                        field="confirm_cancel_bookings",
+                        issue=f"Буде скасовано активних бронювань: {len(active_bookings)}",
+                    )
+                ],
             )
+        notifications = cancel_bookings_for_closed_slot(
+            session, active_bookings, UUID(str(current_user.id)), payload.closure_reason.strip()
+        )
 
-    # 4. Збереження змін і запис аудиту (FR-008, FR-013) в одній транзакції
+    # 4. Збереження змін і запис аудиту (FR-008, FR-009, FR-013) в одній транзакції
     slot.is_available = payload.is_available
     slot.closure_reason = None if payload.is_available else payload.closure_reason
     session.add(slot)
@@ -269,6 +287,18 @@ def patch_slot(
     )
     session.commit()
     session.refresh(slot)
+
+    # Email клієнтам — після commit: збій пошти не скасовує закриття слота
+    for notification in notifications:
+        client_user = session.get(User, notification.user_id)
+        if client_user is not None:
+            notify_user_by_email(
+                session,
+                to_email=client_user.email,
+                subject="Reserve Flow: бронювання скасовано",
+                body=f"{notification.message_ua}\n\n{notification.message_en}",
+                entity_id=notification.id,
+            )
 
     return _slot_to_out(slot)
 

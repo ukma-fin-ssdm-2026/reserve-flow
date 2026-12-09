@@ -126,6 +126,32 @@ def build_booking_decision_notification(
     )
 
 
+def build_slot_closed_notification(
+    session: Session, booking: Booking, reason: str
+) -> UserNotification | None:
+    """Сповіщення клієнту: бронювання скасовано, бо постачальник закрив слот (FR-009).
+
+    Повертає None, якщо клієнт вимкнув сповіщення (`notifications_enabled = False`, FR-014).
+    """
+    client = session.get(User, booking.client_id)
+    if client is None or not client.notifications_enabled:
+        return None
+
+    slot = session.get(TimeSlot, booking.slot_id)
+    room = session.get(Room, slot.room_id) if slot is not None else None
+    ua_suffix, en_suffix = _format_slot_summary(slot, room)
+    return UserNotification(
+        user_id=booking.client_id,
+        booking_id=booking.id,
+        event_type=UserNotificationType.BOOKING_CANCELLED_SLOT_CLOSED,
+        message_ua=f"Ваше бронювання скасовано: постачальник закрив слот{ua_suffix}. "
+        f"Причина: {reason}",
+        message_en=f"Your booking has been cancelled: the provider closed the time slot"
+        f"{en_suffix}. Reason: {reason}",
+        is_read=False,
+    )
+
+
 def _should_skip_reminder(
     booking: Booking | None,
     slot: TimeSlot | None,

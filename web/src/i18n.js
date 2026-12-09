@@ -32,7 +32,7 @@ const ERROR_MESSAGES_EN = {
   CANCELLATION_TOO_LATE: "Cancellation is only allowed at least 2 hours before the slot starts.",
   INVALID_STATUS_TRANSITION: "This booking status change is not allowed.",
   ACTIVE_BOOKING_NEEDS_CONFIRMATION:
-    "This slot has an active booking and cannot be closed directly.",
+    "This slot has an active booking. Confirm closing it to cancel the booking.",
   ROOM_ALREADY_EXISTS: "A room with this number already exists in the selected building.",
   PROVIDER_HAS_ROOMS:
     "This provider is still responsible for rooms. Assign the rooms to another provider first.",
@@ -163,6 +163,15 @@ const DICT = {
       "Booking created — waiting for provider confirmation.",
     ],
     slotClosed: ["Слот закрито.", "Time slot closed."],
+    closeWithBookingWarning: [
+      "На слоті є активне бронювання. Якщо закрити слот, бронювання буде скасовано, а клієнт отримає сповіщення з причиною.",
+      "This slot has an active booking. Closing the slot cancels the booking, and the client is notified with the reason.",
+    ],
+    closeAndCancel: ["Закрити й скасувати бронювання", "Close and cancel booking"],
+    slotClosedBookingCancelled: [
+      "Слот закрито, бронювання скасовано, клієнта сповіщено.",
+      "Time slot closed, booking cancelled, client notified.",
+    ],
     confirmOk: ["OK", "OK"],
     cancel: ["Скасувати", "Cancel"],
     loadMore: ["Показати ще", "Load more"],
@@ -190,6 +199,10 @@ const DICT = {
       BookingConfirmed: ["Бронювання підтверджено", "Booking confirmed"],
       BookingRejected: ["Бронювання відхилено", "Booking rejected"],
       BookingReminder: ["Нагадування про бронювання", "Booking reminder"],
+      BookingCancelledSlotClosed: [
+        "Бронювання скасовано: слот закрито",
+        "Booking cancelled: slot closed",
+      ],
     },
   },
   account: {

@@ -63,6 +63,8 @@ class UserNotificationType(str, Enum):
     BOOKING_CONFIRMED = "BookingConfirmed"
     BOOKING_REJECTED = "BookingRejected"
     BOOKING_REMINDER = "BookingReminder"
+    # Постачальник закрив слот з активним бронюванням після підтвердження (FR-009)
+    BOOKING_CANCELLED_SLOT_CLOSED = "BookingCancelledSlotClosed"
 
 
 class ActorType(str, Enum):

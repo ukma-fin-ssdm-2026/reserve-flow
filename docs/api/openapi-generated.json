@@ -1163,7 +1163,7 @@
           "slots"
         ],
         "summary": "Змінити статус слота",
-        "description": "Дозволяє постачальнику закрити або відкрити слот (FR-008, FR-009). Під час закриття `closure_reason` обов'язковий, інакше `422`. Повертає `409`, якщо на слоті є активне бронювання.",
+        "description": "Дозволяє постачальнику закрити або відкрити слот (FR-008, FR-009). Під час закриття `closure_reason` обов'язковий, інакше `422`.\n\n**Слот з активним бронюванням (FR-009)** закривається у два кроки:\n1. Запит без підтвердження повертає `409 ACTIVE_BOOKING_NEEDS_CONFIRMATION`; у `details` — скільки бронювань буде скасовано.\n2. Повторний запит з `confirm_cancel_bookings: true` закриває слот і скасовує бронювання (`Cancelled`, причина — `closure_reason`). Клієнт отримує сповіщення у вебінтерфейсі й email, у журналі дій з'являються `BookingCancelled` і `SlotStatusChanged`.",
         "operationId": "patch_slot_api_v1_slots__slot_id__patch",
         "security": [
           {
@@ -3847,6 +3847,12 @@
             ],
             "title": "Closure Reason",
             "description": "Причина закриття (обов'язково, якщо слот закривається)"
+          },
+          "confirm_cancel_bookings": {
+            "type": "boolean",
+            "title": "Confirm Cancel Bookings",
+            "description": "Додаткове підтвердження постачальника (FR-009): закрити слот, навіть якщо на ньому є активне бронювання. Тоді бронювання скасовується з причиною закриття, а клієнт отримує сповіщення. Без підтвердження такий запит повертає `409`.",
+            "default": false
           }
         },
         "type": "object",
@@ -4018,7 +4024,8 @@
         "enum": [
           "BookingConfirmed",
           "BookingRejected",
-          "BookingReminder"
+          "BookingReminder",
+          "BookingCancelledSlotClosed"
         ],
         "title": "UserNotificationType"
       },

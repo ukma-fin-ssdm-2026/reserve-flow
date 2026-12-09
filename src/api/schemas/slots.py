@@ -27,6 +27,14 @@ class SlotPatchIn(BaseModel):
     closure_reason: str | None = Field(
         None, max_length=200, description="Причина закриття (обов'язково, якщо слот закривається)"
     )
+    confirm_cancel_bookings: bool = Field(
+        False,
+        description=(
+            "Додаткове підтвердження постачальника (FR-009): закрити слот, навіть якщо на ньому "
+            "є активне бронювання. Тоді бронювання скасовується з причиною закриття, а клієнт "
+            "отримує сповіщення. Без підтвердження такий запит повертає `409`."
+        ),
+    )
 
     @model_validator(mode="after")
     def check_closure_reason(self) -> Self:
