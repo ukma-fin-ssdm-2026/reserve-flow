@@ -24,7 +24,11 @@ from models import (
     UserNotification,
 )
 from services.exceptions import SlotNotFound, SlotUnavailable
-from services.notifications import build_booking_decision_notification, compute_reminder_time
+from services.notifications import (
+    build_booking_decision_notification,
+    build_slot_closed_notification,
+    compute_reminder_time,
+)
 from services.rooms import is_provider_blocked, lock_slot
 from services.validators import slots_overlap
 
@@ -217,6 +221,61 @@ def reject_pending_bookings_of_provider(
         session.exec(
             delete(Notification).where(
                 col(Notification.booking_id).in_([b.id for b in pending]),
+                Notification.status == NotificationStatus.PENDING,
+            )
+        )
+    return notifications
+
+
+def find_active_bookings_on_slot(session: Session, slot_id: UUID) -> list[Booking]:
+    """Активні (`Pending` / `Confirmed`) бронювання слота з блокуванням рядків до commit.
+
+    Паралельна зміна статусу цих бронювань (підтвердження, скасування клієнтом)
+    чекає на блокування, тож закриття слота не перетирає її мовчки.
+    """
+    return list(
+        session.exec(
+            select(Booking)
+            .where(Booking.slot_id == slot_id, col(Booking.status).in_(ACTIVE_STATUSES))
+            .with_for_update()
+        ).all()
+    )
+
+
+def cancel_bookings_for_closed_slot(
+    session: Session, bookings: list[Booking], provider_id: UUID, reason: str
+) -> list[UserNotification]:
+    """Скасовує активні бронювання слота, який постачальник закрив після підтвердження (FR-009).
+
+    Для кожного бронювання — статус `Cancelled` з причиною закриття, запис аудиту
+    `BookingCancelled` від імені постачальника, внутрішнє сповіщення клієнту (якщо він їх
+    не вимкнув) і видалення запланованих нагадувань. Не робить commit: викликається всередині
+    транзакції закриття слота. Повертає створені сповіщення, щоб після commit надіслати email.
+    """
+    notifications: list[UserNotification] = []
+    for booking in bookings:
+        notification = build_slot_closed_notification(session, booking, reason)
+        booking.status = BookingStatus.CANCELLED
+        booking.rejection_reason = reason
+        session.add(booking)
+        session.add(
+            AuditLog(
+                actor_type=ActorType.USER,
+                user_id=provider_id,
+                action=AuditAction.BOOKING_CANCELLED,
+                entity_type=EntityType.BOOKING,
+                entity_id=booking.id,
+                details=reason,
+            )
+        )
+        if notification is not None:
+            session.add(notification)
+            notifications.append(notification)
+
+    if bookings:
+        session.exec(
+            delete(Notification).where(
+                col(Notification.booking_id).in_([b.id for b in bookings]),
                 Notification.status == NotificationStatus.PENDING,
             )
         )

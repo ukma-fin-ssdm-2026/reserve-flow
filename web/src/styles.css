@@ -455,6 +455,23 @@ label.inline {
   color: var(--ok);
 }
 
+/* Попередження перед незворотною дією: закриття слота скасує бронювання (FR-009) */
+.warning {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+}
+
+form.confirm-close {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 460px;
+}
+
 /* Бейджі: м'які заливки-«чипи» */
 .badge {
   white-space: nowrap;

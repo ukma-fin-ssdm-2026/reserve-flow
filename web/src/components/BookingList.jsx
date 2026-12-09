@@ -3,10 +3,22 @@ import { api } from "../api.js";
 import { allowedActions, formatDateTime, formatSlot } from "../format.js";
 import { getMessages, translateBuilding, translateError, translateRoomName } from "../i18n.js";
 
+/** Постачальник може закрити слот активного бронювання, поки слот не почався (FR-009). */
+function canCloseSlot(role, booking) {
+  return (
+    role === "Provider" &&
+    (booking.status === "Pending" || booking.status === "Confirmed") &&
+    booking.slot &&
+    new Date(booking.slot.start_time) > new Date()
+  );
+}
+
 /**
  * Бронювання поточного користувача (GET /bookings): клієнт бачить свої,
  * постачальник — у своїх приміщеннях, адміністратор — усі.
  * Дії змінюють статус через PATCH /bookings/{id} за правилами D-03.
+ * Постачальник може закрити слот з активним бронюванням (PATCH /slots/{id}) лише після
+ * окремого підтвердження: форма попереджає, що бронювання буде скасовано (FR-009).
  */
 export default function BookingList({ session, lang = "uk" }) {
   const { access_token: token, user } = session;
@@ -16,6 +28,7 @@ export default function BookingList({ session, lang = "uk" }) {
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
   const [rejecting, setRejecting] = useState(null); // { id, reason }
+  const [closing, setClosing] = useState(null); // { id, reason } — закриття слота (FR-009)
   const t = getMessages(lang);
 
   const load = useCallback(
@@ -51,6 +64,19 @@ export default function BookingList({ session, lang = "uk" }) {
       }));
       setRejecting(null);
       setNotice(t.bookings.statusChanged(t.statuses[newStatus]));
+    } catch (err) {
+      setError(translateError(err, lang));
+    }
+  }
+
+  async function closeSlot(booking, reason) {
+    setError("");
+    setNotice("");
+    try {
+      await api.updateSlot(token, booking.slot_id, false, reason, true);
+      setClosing(null);
+      setNotice(t.slots.slotClosedBookingCancelled);
+      await load(0);
     } catch (err) {
       setError(translateError(err, lang));
     }
@@ -108,7 +134,31 @@ export default function BookingList({ session, lang = "uk" }) {
                 </div>
               </div>
               <div className="actions">
-                {rejecting?.id === booking.id ? (
+                {closing?.id === booking.id ? (
+                  <form
+                    className="inline confirm-close"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void closeSlot(booking, closing.reason);
+                    }}
+                  >
+                    <p className="warning" role="alert">
+                      {t.slots.closeWithBookingWarning}
+                    </p>
+                    <input
+                      aria-label={t.slots.closureLabel}
+                      placeholder={t.slots.closureLabel}
+                      value={closing.reason}
+                      onChange={(e) => setClosing({ id: booking.id, reason: e.target.value })}
+                      required
+                      maxLength={200}
+                    />
+                    <button type="submit">{t.slots.closeAndCancel}</button>
+                    <button type="button" className="secondary" onClick={() => setClosing(null)}>
+                      {t.bookings.back}
+                    </button>
+                  </form>
+                ) : rejecting?.id === booking.id ? (
                   <form
                     className="inline"
                     onSubmit={(e) => {
@@ -130,19 +180,32 @@ export default function BookingList({ session, lang = "uk" }) {
                     </button>
                   </form>
                 ) : (
-                  allowedActions(user.role, booking.status).map((action) => (
-                    <button
-                      key={action}
-                      className={action === "Confirmed" ? "" : "secondary"}
-                      onClick={() =>
-                        action === "Rejected"
-                          ? setRejecting({ id: booking.id, reason: "" })
-                          : void changeStatus(booking, action)
-                      }
-                    >
-                      {t.actions[action]}
-                    </button>
-                  ))
+                  <>
+                    {allowedActions(user.role, booking.status).map((action) => (
+                      <button
+                        key={action}
+                        className={action === "Confirmed" ? "" : "secondary"}
+                        onClick={() =>
+                          action === "Rejected"
+                            ? setRejecting({ id: booking.id, reason: "" })
+                            : void changeStatus(booking, action)
+                        }
+                      >
+                        {t.actions[action]}
+                      </button>
+                    ))}
+                    {canCloseSlot(user.role, booking) && (
+                      <button
+                        className="secondary"
+                        onClick={() => {
+                          setRejecting(null);
+                          setClosing({ id: booking.id, reason: "" });
+                        }}
+                      >
+                        {t.slots.closeAction}
+                      </button>
+                    )}
+                  </>
                 )}
               </div>
             </li>

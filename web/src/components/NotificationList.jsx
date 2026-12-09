@@ -7,6 +7,7 @@ const EVENT_BADGE_CLASSES = {
   BookingConfirmed: "badge badge-confirmed",
   BookingRejected: "badge badge-rejected",
   BookingReminder: "badge badge-pending",
+  BookingCancelledSlotClosed: "badge badge-cancelled",
 };
 
 function NotificationRow({ item, lang, t, onMarkRead }) {
