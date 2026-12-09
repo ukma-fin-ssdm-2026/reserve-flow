@@ -20,9 +20,7 @@ function NotificationRow({ item, lang, t, onMarkRead }) {
     <li className="notification">
       <div className="item">
         <div className="notification-head">
-          {item.is_read ? (
-            <span className="unread-dot read" aria-hidden="true" />
-          ) : (
+          {!item.is_read && (
             <span
               className="unread-dot"
               role="img"

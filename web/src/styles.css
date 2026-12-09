@@ -720,10 +720,6 @@ code {
   background: var(--info);
 }
 
-.unread-dot.read {
-  background: transparent;
-}
-
 .list li.notification {
   align-items: flex-start;
 }
