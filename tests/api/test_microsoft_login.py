@@ -16,7 +16,7 @@ import entra
 from models import Role, User
 from security import decode_access_token
 
-pytestmark = pytest.mark.req("FR-001", "SEC-001")
+pytestmark = pytest.mark.req("FR-001", "US-010", "SEC-001")
 
 URL = "/api/v1/auth/microsoft"
 CONFIG_URL = "/api/v1/auth/microsoft/config"

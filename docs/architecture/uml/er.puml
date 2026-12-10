@@ -13,8 +13,8 @@ skinparam class {
 entity "User" as user {
   * id : UUID <<PK>>
   --
-  * email : String <<unique>> <<чутливі дані / зашифровано>>
-  * full_name : String <<персональні дані / зашифровано>>
+  * email : String <<unique>> <<чутливі дані>>
+  * full_name : String <<персональні дані>>
   * password_hash : String <<чутливі дані>>
   * role : Enum <<чутливі дані>>
   * notifications_enabled : Boolean
@@ -53,6 +53,7 @@ entity "Booking" as booking {
   * client_id : UUID <<FK>>
   * slot_id : UUID <<FK>>
   * status : Enum
+  * purpose : String
   rejection_reason : String <<nullable, лише для Rejected>>
   * created_at : Timestamp
 }
@@ -64,6 +65,18 @@ entity "Notification" as notification {
   * scheduled_time : Timestamp
   * status : Enum
   * retry_count : Integer
+}
+
+entity "UserNotification" as usernotification {
+  * id : UUID <<PK>>
+  --
+  * user_id : UUID <<FK>>
+  booking_id : UUID <<FK, nullable>>
+  * event_type : Enum
+  * message_ua : String
+  * message_en : String
+  * is_read : Boolean
+  * created_at : Timestamp
 }
 
 entity "AuditLog" as auditlog {
@@ -85,6 +98,8 @@ room ||--o{ timeslot : "містить"
 user ||--o{ booking : "створює (Client)"
 timeslot ||--o{ booking : "резервується в"
 booking ||--o| notification : "має нагадування"
+user ||--o{ usernotification : "отримує (вебінтерфейс)"
+booking |o--o{ usernotification : "стосується"
 user |o--o{ auditlog : "виконує дії\n(порожньо для дій системи)"
 
 ' --- Використання ШІ: Gemini для налаштування стилю документа. Документ перевірено, відредаговано та затверджено учасниками команди ---

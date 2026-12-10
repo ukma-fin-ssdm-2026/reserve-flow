@@ -16,7 +16,7 @@ from mocks import USER_ADMIN_ID, USER_CLIENT_ID
 from models import AuditAction, AuditLog, Role, User
 from security import create_access_token
 
-pytestmark = pytest.mark.req("FR-001", "FR-012", "FR-013", "SEC-001")
+pytestmark = pytest.mark.req("FR-001", "FR-012", "FR-013", "US-010", "SEC-001")
 
 ADMIN = auth("admin")
 ME_URL = "/api/v1/auth/me"
