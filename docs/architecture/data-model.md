@@ -14,17 +14,21 @@
 
     7) Ведення системного журналу аудиту (логування дій користувачів для модерації).
 
+    8) Сповіщення користувачів у вебінтерфейсі про зміну статусу бронювання.
+
 2. Сутності, атрибути та ключі:
 
     User (Користувач)
 
         id: UUID (PK)
 
-        email: String (Unique) — <<чутливі дані / зашифровано>>
+        email: String (Unique) — <<чутливі дані>>
 
-        full_name: String — <<персональні дані / зашифровано>>
+        full_name: String — <<персональні дані>>
 
         password_hash: String — <<чутливі дані>>
+
+        Примітка: шифрування email і full_name на рівні полів (pgcrypto), заплановане в HLD, не реалізовано — дані захищає шифрування диска провайдера БД; тому SEC-001 у RTM має статус «Частково».
 
         role: Enum (Client, Provider, Admin) — <<чутливі дані>>
 
@@ -83,6 +87,8 @@
 
         status: Enum (Pending, Confirmed, Cancelled, Rejected)
 
+        purpose: String — мета бронювання, 3–200 символів (FR-005)
+
         rejection_reason: String (Nullable) — обов'язкове лише для status = Rejected (FR-010)
 
         created_at: Timestamp
@@ -98,6 +104,26 @@
         status: Enum (Pending, Sent, Failed)
 
         retry_count: Integer
+
+    UserNotification (Сповіщення у вебінтерфейсі)
+
+        id: UUID (PK)
+
+        user_id: UUID (FK -> User.id) — отримувач
+
+        booking_id: UUID (FK -> Booking.id, Nullable) — бронювання, якого стосується сповіщення
+
+        event_type: Enum (BookingConfirmed, BookingRejected, BookingReminder, BookingCancelledSlotClosed)
+
+        message_ua: String
+
+        message_en: String
+
+        is_read: Boolean
+
+        created_at: Timestamp
+
+        Відмінність від Notification: Notification — це черга email-нагадувань для планувальника (FR-014, FR-015), а UserNotification — повідомлення, які користувач бачить у вебінтерфейсі під дзвіночком (FR-010, US-004).
 
     AuditLog (Журнал аудиту)
 
@@ -135,6 +161,12 @@
 
     Booking ||--o| Notification: Одне бронювання може мати одне заплановане сповіщення.
 
+    User ||--o{ UserNotification: Один користувач може мати багато сповіщень у вебінтерфейсі; сповіщення належить одному користувачу.
+
+    Booking |o--o{ UserNotification: Одне бронювання може породити кілька сповіщень (підтвердження, нагадування, скасування через закриття слота); сповіщення стосується щонайбільше одного бронювання.
+
     User |o--o{ AuditLog: Один користувач може згенерувати багато записів аудиту; запис належить щонайбільше одному користувачу (для дій системи user_id порожнє).
 
 Використання ШІ: у структуруванні документа та при додатковій перевірці відповідності стандартам завдання було використано ШІ Gemini (відповідно до ідей команди). Документ було перевірено, доповнено, відредаговано та затверджено учасниками команди.
+
+Оновлення після попереднього оцінювання (#558): додано сутність UserNotification (з #541), поле Booking.purpose і примітку про шифрування; оновлення підготовлено за допомогою Claude Code і звірено з `src/api/models.py`.
